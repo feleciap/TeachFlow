@@ -14,6 +14,19 @@ services:
       - db
       - redis
 
+  bot:
+    build: .
+
+    container_name: teachflow_bot
+
+    command: python -m app.bot.main
+
+    env_file:
+      - .env
+
+    depends_on:
+      - app
+
   db:
     image: postgres:16
 

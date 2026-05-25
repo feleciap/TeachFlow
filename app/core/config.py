@@ -18,6 +18,9 @@ class Settings(BaseSettings):
     REDIS_HOST: str
     REDIS_PORT: int
 
+    BOT_TOKEN: str
+    BACKEND_URL: str
+
     @property
     def DATABASE_URL(self) -> str:
         return(
