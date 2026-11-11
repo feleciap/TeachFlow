@@ -1,7 +1,12 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.security import (create_access_token, create_refresh_token, decode_access_token)
+# from app.core.security import (create_access_token, create_refresh_token, decode_access_token)
+from app.core.security import (
+    create_access_token,
+    create_refresh_token,
+    decode_refresh_token,
+)
 from app.database.session import get_db
 from app.schemas.auth import (TelegramAuth, TokenResponse, RefreshRequest, LogoutRequest)
 from app.schemas.user import UserCreate
@@ -47,7 +52,8 @@ async def telegram_auth(
 
 @router.post("/refresh", response_model=TokenResponse,)
 async def refresh_tokens(request: RefreshRequest,):
-    payload = decode_access_token(request.refresh_token)
+    payload = decode_refresh_token(request.refresh_token)
+    
 
     if not payload:
         raise HTTPException(

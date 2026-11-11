@@ -1,3 +1,29 @@
+# import asyncio
+
+# from aiogram import Bot, Dispatcher
+
+# from app.bot.router import router
+# from app.core.config import settings
+
+
+# async def main():
+#     bot = Bot(
+#         token=settings.BOT_TOKEN,
+#     )
+
+#     dp = Dispatcher()
+
+#     dp.include_router(router)
+
+#     print("Bot started")
+
+#     await dp.start_polling(bot)
+
+
+# if __name__ == "__main__":
+#     asyncio.run(main())
+
+
 import asyncio
 
 from aiogram import Bot, Dispatcher
@@ -7,15 +33,15 @@ from app.core.config import settings
 
 
 async def main():
+    dp = Dispatcher()
+    dp.include_router(router)
+
     bot = Bot(
         token=settings.BOT_TOKEN,
     )
 
-    dp = Dispatcher()
-
-    dp.include_router(router)
-
-    print("Bot started")
+    me = await bot.get_me()
+    print(f"Bot @{me.username} started")
 
     await dp.start_polling(bot)
 
