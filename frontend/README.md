@@ -1,73 +1,30 @@
-# React + TypeScript + Vite
+# TeachFlow frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Telegram Mini App на React + TypeScript + Vite. Работает и в обычном браузере: там вход только по почте.
 
-Currently, two official plugins are available:
+## Как устроено
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- `src/telegram.ts` — доступ к Telegram SDK (подключён в `index.html`).
+- `src/api/client.ts` — запросы к backend, хранение токенов, автоматическое обновление токена при 401.
+- `src/auth/` — вход: Telegram (автоматически) или почта.
+- `src/screens/` — экраны: загрузка, вход, выбор роли, главная.
+- `src/index.css` — цвета берутся из темы Telegram, запасные значения для браузера.
 
-## React Compiler
+Порядок экранов: загрузка → вход (если не вошли) → выбор роли (один раз) → главная по роли.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Запуск для разработки
 
-## Expanding the ESLint configuration
+1. Backend: скопируй `.env.example` из корня в `.env`, заполни `SECRET_KEY` и `BOT_TOKEN`, затем `docker compose up --build`.
+2. Frontend:
+   ```bash
+   cd frontend
+   npm install
+   npm run dev
+   ```
+   Открой `http://localhost:5173` в браузере: заработает вход по почте.
+3. Чтобы открыть приложение из Telegram, нужен публичный HTTPS-адрес. Подними туннель на порт 5173
+   (например, `cloudflared tunnel --url http://localhost:5173` или `npx localtunnel --port 5173`),
+   впиши полученный адрес в `WEBAPP_URL` в `.env` и перезапусти бота: `docker compose restart bot`.
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-```
-
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
-
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
-
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-```
+Запросы к backend идут через адрес `/api`, а Vite пересылает их на `localhost:8000`.
+Поэтому туннель нужен только для frontend. Для продакшена задай `VITE_API_URL` (см. `.env.example`).
