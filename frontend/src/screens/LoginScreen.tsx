@@ -7,7 +7,7 @@ import type { Role } from '../types'
 
 type Mode = 'login' | 'register'
 
-export function LoginScreen() {
+export function LoginScreen({ onBack }: { onBack?: () => void }) {
   const { signInWithEmail, signUpWithEmail, telegramError, inTelegram } = useAuth()
   const { pending, error, run } = useSubmit()
 
@@ -43,7 +43,14 @@ export function LoginScreen() {
   return (
     <main className="screen">
       <header className="stack">
-        <span className="brand">TeachFlow</span>
+        <div className="screen-top">
+          <span className="brand">TeachFlow</span>
+          {onBack && (
+            <button className="button-quiet" type="button" onClick={onBack}>
+              К расписанию
+            </button>
+          )}
+        </div>
         <h1>{isRegister ? 'Создайте аккаунт' : 'Войдите в аккаунт'}</h1>
         <p className="lead">
           {inTelegram

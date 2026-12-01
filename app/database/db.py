@@ -3,6 +3,9 @@ from sqlalchemy.ext.asyncio import (AsyncSession, async_sessionmaker, create_asy
 from app.core.config import settings
 from app.database.base import Base
 from app.models.user import User
+from app.models.child import Child
+from app.models.working_hours import WorkingHours
+from app.models.booking import Booking
 
 
 engine = create_async_engine(

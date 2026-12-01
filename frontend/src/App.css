@@ -251,3 +251,305 @@
     animation-duration: 2.4s;
   }
 }
+
+/* Нижняя навигация */
+.app {
+  padding-bottom: calc(64px + env(safe-area-inset-bottom));
+}
+
+.app .screen {
+  min-height: calc(100dvh - 64px);
+}
+
+.tabbar {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+  padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.tab {
+  flex: 1;
+  max-width: 160px;
+  min-height: 48px;
+  padding: 8px 4px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--hint);
+  font-size: 0.9375rem;
+  cursor: pointer;
+}
+
+.tab[aria-current='page'] {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.screen-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.hint {
+  color: var(--hint);
+}
+
+/* Календарь */
+.calendar {
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--surface);
+}
+
+.calendar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.calendar-nav {
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--accent);
+  font-size: 1.5rem;
+  cursor: pointer;
+}
+
+.calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+}
+
+.calendar-weekday {
+  padding: 4px 0;
+  text-align: center;
+  font-size: 0.8125rem;
+  color: var(--hint);
+}
+
+.calendar-day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 46px;
+  padding: 4px 0;
+  border: 2px solid transparent;
+  border-radius: 10px;
+  background: none;
+  cursor: pointer;
+}
+
+.calendar-day.is-past {
+  color: var(--hint);
+}
+
+.calendar-day.is-today {
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.calendar-day.is-selected {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+.calendar-dots {
+  display: flex;
+  gap: 3px;
+  height: 6px;
+}
+
+.dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+
+.dot-free {
+  background: var(--role-teacher);
+}
+
+.dot-booked {
+  background: var(--accent);
+}
+
+.calendar-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 8px 0 0;
+  font-size: 0.8125rem;
+  color: var(--hint);
+}
+
+.calendar-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Свободное время */
+.slots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.slot {
+  min-width: 72px;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid var(--role-teacher);
+  border-radius: 10px;
+  background: none;
+  color: var(--role-teacher);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.slot.is-picked {
+  background: var(--role-teacher);
+  color: #fff;
+}
+
+.slot:disabled {
+  cursor: default;
+}
+
+/* Записи */
+.booking {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.booking p {
+  margin: 0;
+}
+
+.booking-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.booking-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+
+.button-small {
+  min-height: 40px;
+  padding: 8px 14px;
+}
+
+.status {
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  background: color-mix(in srgb, var(--hint) 18%, transparent);
+}
+
+.status-pending {
+  background: color-mix(in srgb, var(--role-parent) 22%, transparent);
+}
+
+.status-confirmed {
+  background: color-mix(in srgb, var(--role-teacher) 22%, transparent);
+}
+
+.status-completed {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
+/* Поля выбора и часы приёма */
+.field select {
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--page);
+  font-size: 1rem;
+}
+
+.hours-day {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.hours-day:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.hours-day-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.hours-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.hours-row input {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--page);
+  font-size: 1rem;
+}
+
+/* Дети */
+.child-info {
+  display: flex;
+  flex-direction: column;
+}
+
+.child-note {
+  font-size: 0.875rem;
+}
+
+.child-actions {
+  display: flex;
+  gap: 4px;
+}
+
+.button-danger {
+  color: var(--danger);
+}

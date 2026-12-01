@@ -3,11 +3,11 @@ import { EmailAccess } from '../components/EmailAccess'
 import { roleLabel } from '../roles'
 import type { Role } from '../types'
 
-// Разделы, которые появятся по ролям. Пока это заготовка: данных в backend ещё нет.
+// Разделы, которые ещё в разработке. Расписание и дети уже есть на своих вкладках.
 const SECTIONS: Record<Role, string[]> = {
-  teacher: ['Ученики', 'Расписание', 'Домашние задания'],
-  student: ['Мои уроки', 'Домашние задания'],
-  parent: ['Мои дети', 'Занятия и оплаты'],
+  teacher: ['Домашние задания', 'Комментарии для родителей', 'Отзывы'],
+  student: ['Домашние задания'],
+  parent: ['Домашние задания и комментарии учителя'],
 }
 
 export function HomeScreen() {
@@ -28,12 +28,12 @@ export function HomeScreen() {
       </header>
 
       <section className="card stack">
-        <h2>Разделы</h2>
+        <h2>Скоро</h2>
         <ul className="section-list">
           {SECTIONS[user.role].map((title) => (
             <li key={title}>
               <span>{title}</span>
-              <span className="tag">Скоро</span>
+              <span className="tag">В разработке</span>
             </li>
           ))}
         </ul>

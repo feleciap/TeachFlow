@@ -65,6 +65,20 @@ const DETAIL_MESSAGES: Record<string, string> = {
   'Too many attempts. Try again later': 'Слишком много попыток. Попробуйте через 15 минут',
   'Invalid Telegram data': 'Telegram не подтвердил вход. Откройте приложение из бота ещё раз',
   'Role is already set': 'Роль уже выбрана и не меняется',
+  'Not enough permissions': 'Это действие недоступно для вашей роли',
+  'Time is not available': 'Это время уже недоступно. Выберите другое',
+  'Slot is already taken': 'Это время только что заняли. Выберите другое',
+  'Too many pending bookings': 'Слишком много записей ждут подтверждения. Дождитесь ответа учителя',
+  'Teacher not found': 'Учитель пока не зарегистрирован',
+  'Child not found': 'Ребёнок не найден',
+  'Child is required': 'Выберите ребёнка',
+  'Child is not allowed': 'Для записи ученика ребёнка выбирать не нужно',
+  'Child has bookings': 'Нельзя удалить ребёнка, у которого есть записи',
+  'Invalid status change': 'Сейчас нельзя изменить статус этой записи',
+  'Booking not found': 'Запись не найдена',
+  'Working hours overlap': 'Окна приёма в один день пересекаются',
+  'Invalid working hours': 'Начало окна должно быть раньше конца',
+  'Invalid date range': 'Некорректный период',
 }
 
 export function errorMessage(error: unknown): string {
@@ -187,6 +201,10 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
 
   if (!response.ok) {
     throw await toApiError(response)
+  }
+
+  if (response.status === 204) {
+    return undefined as T
   }
 
   return (await response.json()) as T
