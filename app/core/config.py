@@ -27,9 +27,28 @@ class Settings(BaseSettings):
     # Через запятую. "*" подходит только для разработки.
     CORS_ORIGINS: str = "*"
 
+    # Владелец установки (учитель). Роль получает тот, кто войдёт с этой подтверждённой почтой
+    # или с этим Telegram-аккаунтом. Узнать свой Telegram id можно у бота @userinfobot.
+    OWNER_EMAIL: str = ""
+    OWNER_TELEGRAM_ID: int = 0
+
+    # Имя бота без @: нужно для ссылок-приглашений вида https://t.me/<бот>?start=inv_...
+    BOT_USERNAME: str = ""
+
+    # Отправка писем. "console": письмо печатается в лог (для разработки). "smtp": настоящая отправка.
+    EMAIL_BACKEND: str = "console"
+    SMTP_HOST: str = ""
+    SMTP_PORT: int = 587
+    SMTP_USER: str = ""
+    SMTP_PASSWORD: str = ""
+    SMTP_FROM: str = ""
+    # True: сразу TLS (порт 465). False: STARTTLS (порт 587).
+    SMTP_SSL: bool = False
+
+    INVITE_TTL_DAYS: int = 7
+
     # Расписание. Время везде местное (учителя): смещение от UTC в минутах, Москва = 180.
     LOCAL_UTC_OFFSET_MINUTES: int = 180
-    LESSON_MINUTES: int = 60
     # На сколько дней вперёд можно записаться.
     BOOKING_HORIZON_DAYS: int = 60
 

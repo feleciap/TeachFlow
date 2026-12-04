@@ -1,17 +1,19 @@
-import type { Role } from './types'
+import type { Role, User } from './types'
 
-export interface RoleInfo {
-  value: Role
-  label: string
-  description: string
+const LABELS: Record<Role, string> = {
+  teacher: 'Учитель',
+  assistant: 'Помощник',
+  parent: 'Родитель',
 }
 
-export const ROLES: RoleInfo[] = [
-  { value: 'teacher', label: 'Учитель', description: 'Ведёт уроки и учеников' },
-  { value: 'student', label: 'Ученик', description: 'Занимается и сдаёт задания' },
-  { value: 'parent', label: 'Родитель', description: 'Следит за занятиями ребёнка' },
-]
-
 export function roleLabel(role: Role): string {
-  return ROLES.find((item) => item.value === role)?.label ?? role
+  return LABELS[role]
+}
+
+export function isStaff(user: User | null): boolean {
+  return user?.role === 'teacher' || user?.role === 'assistant'
+}
+
+export function studentName(student: { first_name: string; last_name: string | null }): string {
+  return [student.first_name, student.last_name].filter(Boolean).join(' ')
 }

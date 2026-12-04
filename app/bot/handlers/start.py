@@ -1,9 +1,9 @@
 from aiogram import Router
-from aiogram.filters import CommandStart
+from aiogram.filters import CommandObject, CommandStart
 from aiogram.types import (
-    Message,
-    InlineKeyboardMarkup,
     InlineKeyboardButton,
+    InlineKeyboardMarkup,
+    Message,
     WebAppInfo,
 )
 
@@ -13,92 +13,30 @@ router = Router()
 
 
 @router.message(CommandStart())
-async def start_handler(message: Message):
+async def start_handler(message: Message, command: CommandObject):
     if not settings.WEBAPP_URL:
-        await message.answer(
-            "Приложение пока не подключено: не задан WEBAPP_URL."
-        )
+        await message.answer("Приложение пока не подключено: не задан WEBAPP_URL.")
         return
+
+    url = settings.WEBAPP_URL
+    text = "Добро пожаловать в TeachFlow!"
+
+    # Ссылка-приглашение: https://t.me/<бот>?start=inv_<токен>
+    argument = command.args or ""
+
+    if argument.startswith("inv_"):
+        token = argument[len("inv_"):]
+
+        # Токен состоит только из букв, цифр, «-» и «_».
+        if token and all(ch.isalnum() or ch in "-_" for ch in token):
+            separator = "&" if "?" in url else "?"
+            url = f"{url}{separator}invite={token}"
+            text = "Вас пригласили в TeachFlow. Нажмите кнопку, чтобы принять приглашение."
 
     keyboard = InlineKeyboardMarkup(
         inline_keyboard=[
-            [
-                InlineKeyboardButton(
-                    text="Open TeachFlow",
-                    web_app=WebAppInfo(url=settings.WEBAPP_URL),
-                )
-            ]
+            [InlineKeyboardButton(text="Открыть TeachFlow", web_app=WebAppInfo(url=url))]
         ]
     )
 
-    await message.answer(
-        "Добро пожаловать в TeachFlow!",
-        reply_markup=keyboard,
-    )
-
-
-# # from aiogram import Router
-# # from aiogram.filters import CommandStart
-# # from aiogram.types import Message
-
-# # from app.bot.services.backend_auth import (
-# #     BackendAuthService,
-# # )
-
-# # router = Router()
-
-
-# # @router.message(CommandStart())
-# # async def start_handler(message: Message):
-# #     await message.answer("Welcome")
-
-# # @router.message(CommandStart())
-# # async def start_handler(
-# #     message: Message,
-# # ):
-# #     user = message.from_user
-
-# #     auth_data = await BackendAuthService.telegram_login(
-# #         telegram_id=user.id,
-# #         username=user.username,
-# #         first_name=user.first_name,
-# #         last_name=user.last_name,
-# #     )
-
-# #     await message.answer(
-# #         "✅ Welcome to TeachFlow!\n\n"
-# #         f"Your account is connected.\n\n"
-# #         f"User ID: {auth_data}"
-# #     )
-
-# from aiogram import Router
-# from aiogram.filters import CommandStart
-# from aiogram.types import (
-#     Message,
-#     InlineKeyboardMarkup,
-#     InlineKeyboardButton,
-#     WebAppInfo,
-# )
-
-# router = Router()
-
-
-# @router.message(CommandStart())
-# async def start_handler(message: Message):
-#     keyboard = InlineKeyboardMarkup(
-#         inline_keyboard=[
-#             [
-#                 InlineKeyboardButton(
-#                     text="Open TeachFlow",
-#                     web_app=WebAppInfo(
-#                         url="https://xxxxx.loca.lt"
-#                     ),
-#                 )
-#             ]
-#         ]
-#     )
-
-#     await message.answer(
-#         "Добро пожаловать в TeachFlow!",
-#         reply_markup=keyboard,
-#     )
+    await message.answer(text, reply_markup=keyboard)

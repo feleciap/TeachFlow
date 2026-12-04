@@ -5,6 +5,8 @@ export interface DayMark {
   free: boolean
   /** Сколько записей в этот день (у учителя все, у клиента свои). */
   bookings: number
+  /** Выходной день. */
+  off?: boolean
 }
 
 interface CalendarProps {
@@ -66,6 +68,7 @@ export function Calendar({ year, month, selected, marks, onSelect, onMonthChange
           if (day === selected) classes.push('is-selected')
           if (day === today) classes.push('is-today')
           if (day < today) classes.push('is-past')
+          if (mark?.off) classes.push('is-off')
 
           return (
             <button
@@ -74,7 +77,7 @@ export function Calendar({ year, month, selected, marks, onSelect, onMonthChange
               key={day}
               onClick={() => onSelect(day)}
               aria-pressed={day === selected}
-              aria-label={`${Number(day.slice(8))}${mark?.free ? ', есть свободное время' : ''}${
+              aria-label={`${Number(day.slice(8))}${mark?.off ? ', выходной' : ''}${mark?.free ? ', есть свободные места' : ''}${
                 mark?.bookings ? `, записей: ${mark.bookings}` : ''
               }`}
             >
@@ -90,7 +93,7 @@ export function Calendar({ year, month, selected, marks, onSelect, onMonthChange
 
       <p className="calendar-legend">
         <span>
-          <i className="dot dot-free" /> Есть свободное время
+          <i className="dot dot-free" /> Есть свободные места
         </span>
         <span>
           <i className="dot dot-booked" /> Есть записи

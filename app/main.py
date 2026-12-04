@@ -3,7 +3,8 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.routers.users import router as users_router
 from app.api.routers.auth import router as auth_router
-from app.api.routers.children import router as children_router
+from app.api.routers.people import router as people_router
+from app.api.routers.learning import router as learning_router
 from app.api.routers.schedule import router as schedule_router
 from app.api.dependencies.logging import (logging_middleware,)
 from app.core.config import settings
@@ -19,7 +20,8 @@ app.add_exception_handler(Exception, global_exception_handler,)
 
 app.include_router(users_router)
 app.include_router(auth_router)
-app.include_router(children_router)
+app.include_router(people_router)
+app.include_router(learning_router)
 app.include_router(schedule_router)
 
 app.add_middleware(

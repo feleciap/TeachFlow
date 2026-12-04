@@ -3,9 +3,11 @@ from sqlalchemy.ext.asyncio import (AsyncSession, async_sessionmaker, create_asy
 from app.core.config import settings
 from app.database.base import Base
 from app.models.user import User
-from app.models.child import Child
-from app.models.working_hours import WorkingHours
-from app.models.booking import Booking
+# Импорт нужен, чтобы create_all увидел таблицы.
+from app.models.student import Student, ParentLink
+from app.models.invite import Invite
+from app.models.schedule import ScheduleSlot, DayOff, Lesson, Booking
+from app.models.learning import Homework, HomeworkDone, StudentMessage
 
 
 engine = create_async_engine(

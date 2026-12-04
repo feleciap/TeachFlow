@@ -1,5 +1,6 @@
-import { useSubmit } from '../hooks/useSubmit'
 import { timeOf } from '../dates'
+import { useSubmit } from '../hooks/useSubmit'
+import { studentName } from '../roles'
 import type { Booking, BookingStatus } from '../types'
 
 const STATUS_LABELS: Record<BookingStatus, string> = {
@@ -16,8 +17,10 @@ interface Action {
   primary?: boolean
 }
 
-function actionsFor(actor: 'teacher' | 'client', status: BookingStatus): Action[] {
-  if (actor === 'teacher') {
+type Actor = 'staff' | 'parent'
+
+function actionsFor(actor: Actor, status: BookingStatus): Action[] {
+  if (actor === 'staff') {
     if (status === 'pending') {
       return [
         { label: 'Подтвердить', status: 'confirmed', primary: true },
@@ -28,7 +31,7 @@ function actionsFor(actor: 'teacher' | 'client', status: BookingStatus): Action[
     if (status === 'confirmed') {
       return [
         { label: 'Занятие прошло', status: 'completed', primary: true },
-        { label: 'Отменить', status: 'cancelled' },
+        { label: 'Отменить запись', status: 'cancelled' },
       ]
     }
 
@@ -42,35 +45,30 @@ function actionsFor(actor: 'teacher' | 'client', status: BookingStatus): Action[
 
 interface BookingCardProps {
   booking: Booking
-  actor: 'teacher' | 'client'
+  actor: Actor
+  /** Показывать время (в списке занятия оно уже в заголовке). */
+  showTime?: boolean
   onStatus(id: number, status: BookingStatus): Promise<void>
 }
 
-export function BookingCard({ booking, actor, onStatus }: BookingCardProps) {
+export function BookingCard({ booking, actor, showTime = true, onStatus }: BookingCardProps) {
   const { pending, error, run } = useSubmit()
   const actions = actionsFor(actor, booking.status)
-
-  // У записи на ребёнка показываем имя ребёнка, у взрослого клиента его самого.
-  const who = booking.child_name
-    ? `${booking.child_name} (${booking.client_name})`
-    : booking.client_name
 
   return (
     <article className="booking">
       <div className="booking-head">
         <strong>
-          {timeOf(booking.start)}–{timeOf(booking.end)}
+          {showTime
+            ? `${timeOf(booking.start)}–${timeOf(booking.end)}, ${studentName(booking.student)}`
+            : studentName(booking.student)}
         </strong>
         <span className={`status status-${booking.status}`}>{STATUS_LABELS[booking.status]}</span>
       </div>
 
-      {actor === 'teacher' && (
-        <p>
-          {who}
-          {booking.client_contact && <span className="hint"> · {booking.client_contact}</span>}
-        </p>
+      {actor === 'staff' && booking.booked_by && (
+        <p className="hint">Записал: {booking.booked_by}</p>
       )}
-      {actor === 'client' && booking.child_name && <p>{booking.child_name}</p>}
       {booking.note && <p className="hint">{booking.note}</p>}
 
       {error && (

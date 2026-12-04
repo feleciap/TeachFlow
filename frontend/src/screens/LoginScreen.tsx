@@ -1,14 +1,16 @@
 import { useState, type FormEvent } from 'react'
+import { forgotPassword, resendRegistrationCode, resetPassword } from '../api/auth'
 import { useAuth } from '../auth/useAuth'
-import { RoleOptions } from '../components/RoleOptions'
+import { CodeForm } from '../components/CodeForm'
 import { TextField } from '../components/TextField'
 import { useSubmit } from '../hooks/useSubmit'
-import type { Role } from '../types'
+import { getPendingInvite } from '../invite'
 
-type Mode = 'login' | 'register'
+type Mode = 'login' | 'register' | 'verify' | 'forgot' | 'reset'
 
 export function LoginScreen({ onBack }: { onBack?: () => void }) {
-  const { signInWithEmail, signUpWithEmail, telegramError, inTelegram } = useAuth()
+  const { signInWithEmail, signInWithTelegram, startSignUp, finishSignUp, telegramError, inTelegram } =
+    useAuth()
   const { pending, error, run } = useSubmit()
 
   const [mode, setMode] = useState<Mode>('login')
@@ -16,28 +18,38 @@ export function LoginScreen({ onBack }: { onBack?: () => void }) {
   const [password, setPassword] = useState('')
   const [firstName, setFirstName] = useState('')
   const [lastName, setLastName] = useState('')
-  const [role, setRole] = useState<Role | null>(null)
+  const [newPassword, setNewPassword] = useState('')
+  const [notice, setNotice] = useState<string | null>(null)
 
-  const isRegister = mode === 'register'
+  const hasInvite = getPendingInvite() !== null
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault()
 
     void run(async () => {
-      if (isRegister) {
-        if (!role) return
-
-        await signUpWithEmail({
+      if (mode === 'register') {
+        await startSignUp({
           email,
           password,
           first_name: firstName.trim(),
           last_name: lastName.trim() || undefined,
-          role,
         })
+        setMode('verify')
+      } else if (mode === 'forgot') {
+        await forgotPassword(email)
+        setMode('reset')
       } else {
         await signInWithEmail(email, password)
       }
     })
+  }
+
+  const titles: Record<Mode, string> = {
+    login: 'Войдите в аккаунт',
+    register: 'Создайте аккаунт',
+    verify: 'Подтвердите почту',
+    forgot: 'Восстановление пароля',
+    reset: 'Новый пароль',
   }
 
   return (
@@ -51,12 +63,20 @@ export function LoginScreen({ onBack }: { onBack?: () => void }) {
             </button>
           )}
         </div>
-        <h1>{isRegister ? 'Создайте аккаунт' : 'Войдите в аккаунт'}</h1>
-        <p className="lead">
-          {inTelegram
-            ? 'Войти через Telegram не получилось. Можно использовать почту.'
-            : 'Откройте TeachFlow в Telegram или войдите по почте.'}
-        </p>
+        <h1>{titles[mode]}</h1>
+        {mode === 'login' && (
+          <p className="lead">
+            {inTelegram
+              ? 'Войдите через Telegram или по почте.'
+              : 'Откройте TeachFlow в Telegram или войдите по почте.'}
+          </p>
+        )}
+        {hasInvite && (mode === 'login' || mode === 'register') && (
+          <p className="notice">
+            Вас пригласили в TeachFlow. Войдите или создайте аккаунт, и приглашение примется
+            автоматически.
+          </p>
+        )}
       </header>
 
       {telegramError && (
@@ -65,78 +85,147 @@ export function LoginScreen({ onBack }: { onBack?: () => void }) {
         </p>
       )}
 
-      <form className="card stack" onSubmit={handleSubmit}>
-        {isRegister && (
-          <>
+      {notice && <p className="notice">{notice}</p>}
+
+      {mode === 'login' && inTelegram && (
+        <TelegramButton onClick={signInWithTelegram} />
+      )}
+
+      {mode === 'verify' && (
+        <CodeForm
+          email={email}
+          submitLabel="Подтвердить и войти"
+          onSubmit={(code) => finishSignUp(email, code)}
+          onResend={() => resendRegistrationCode(email)}
+          onBack={() => setMode('register')}
+        />
+      )}
+
+      {mode === 'reset' && (
+        <CodeForm
+          email={email}
+          submitLabel="Сменить пароль"
+          onSubmit={async (code) => {
+            await resetPassword(email, code, newPassword)
+            setPassword('')
+            setNotice('Пароль изменён. Войдите с новым паролем.')
+            setMode('login')
+          }}
+          onBack={() => setMode('forgot')}
+        >
+          <TextField
+            label="Новый пароль (не короче 8 символов)"
+            type="password"
+            value={newPassword}
+            onChange={setNewPassword}
+            autoComplete="new-password"
+            minLength={8}
+            maxLength={128}
+            required
+          />
+        </CodeForm>
+      )}
+
+      {(mode === 'login' || mode === 'register' || mode === 'forgot') && (
+        <form className="card stack" onSubmit={handleSubmit}>
+          {mode === 'register' && (
+            <>
+              <TextField
+                label="Имя"
+                value={firstName}
+                onChange={setFirstName}
+                autoComplete="given-name"
+                maxLength={100}
+                required
+              />
+              <TextField
+                label="Фамилия (необязательно)"
+                value={lastName}
+                onChange={setLastName}
+                autoComplete="family-name"
+                maxLength={100}
+              />
+            </>
+          )}
+
+          <TextField
+            label="Почта"
+            type="email"
+            value={email}
+            onChange={setEmail}
+            autoComplete="email"
+            inputMode="email"
+            required
+          />
+
+          {mode !== 'forgot' && (
             <TextField
-              label="Имя"
-              value={firstName}
-              onChange={setFirstName}
-              autoComplete="given-name"
-              maxLength={100}
+              label={mode === 'register' ? 'Пароль (не короче 8 символов)' : 'Пароль'}
+              type="password"
+              value={password}
+              onChange={setPassword}
+              autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
+              minLength={mode === 'register' ? 8 : undefined}
+              maxLength={128}
               required
             />
-            <TextField
-              label="Фамилия (необязательно)"
-              value={lastName}
-              onChange={setLastName}
-              autoComplete="family-name"
-              maxLength={100}
-            />
-          </>
-        )}
+          )}
 
-        <TextField
-          label="Почта"
-          type="email"
-          value={email}
-          onChange={setEmail}
-          autoComplete="email"
-          inputMode="email"
-          required
-        />
-        <TextField
-          label={isRegister ? 'Пароль (не короче 8 символов)' : 'Пароль'}
-          type="password"
-          value={password}
-          onChange={setPassword}
-          autoComplete={isRegister ? 'new-password' : 'current-password'}
-          minLength={isRegister ? 8 : undefined}
-          maxLength={128}
-          required
-        />
+          {mode === 'forgot' && (
+            <p className="hint">Мы отправим на эту почту код для смены пароля.</p>
+          )}
 
-        {isRegister && (
-          <fieldset className="fieldset">
-            <legend className="field-label">Кто вы в TeachFlow</legend>
-            <RoleOptions value={role} onChange={setRole} />
-          </fieldset>
-        )}
+          {error && (
+            <p className="alert" role="alert">
+              {error}
+            </p>
+          )}
 
-        {error && (
-          <p className="alert" role="alert">
-            {error}
-          </p>
-        )}
+          <button className="button" type="submit" disabled={pending}>
+            {pending
+              ? 'Подождите…'
+              : mode === 'register'
+                ? 'Получить код на почту'
+                : mode === 'forgot'
+                  ? 'Отправить код'
+                  : 'Войти'}
+          </button>
+        </form>
+      )}
 
-        <button className="button" type="submit" disabled={pending}>
-          {pending
-            ? isRegister
-              ? 'Создаём аккаунт…'
-              : 'Входим…'
-            : isRegister
-              ? 'Создать аккаунт'
-              : 'Войти'}
+      {mode === 'login' && (
+        <>
+          <button className="button-quiet" type="button" onClick={() => { setNotice(null); setMode('forgot') }}>
+            Забыли пароль?
+          </button>
+          <button className="button-quiet" type="button" onClick={() => { setNotice(null); setMode('register') }}>
+            Нет аккаунта? Создать
+          </button>
+        </>
+      )}
+
+      {(mode === 'register' || mode === 'forgot') && (
+        <button className="button-quiet" type="button" onClick={() => setMode('login')}>
+          Уже есть аккаунт? Войти
         </button>
-      </form>
-
-      <button
-        className="button-quiet"
-        type="button"
-        onClick={() => setMode(isRegister ? 'login' : 'register')}
-      >
-        {isRegister ? 'Уже есть аккаунт? Войти' : 'Нет аккаунта? Создать'}
-      </button>
+      )}
     </main>
+  )
+}
+
+function TelegramButton({ onClick }: { onClick(): Promise<void> }) {
+  const { pending, error, run } = useSubmit()
+
+  return (
+    <div className="stack">
+      <button className="button" type="button" disabled={pending} onClick={() => void run(onClick)}>
+        {pending ? 'Входим…' : 'Войти через Telegram'}
+      </button>
+      {error && (
+        <p className="alert" role="alert">
+          {error}
+        </p>
+      )}
+    </div>
   )
 }

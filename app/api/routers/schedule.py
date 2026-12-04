@@ -4,26 +4,23 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.dependencies.auth import get_current_user
-from app.api.dependencies.roles import require_role
-from app.core.config import settings
+from app.api.dependencies.roles import require_staff
 from app.database.session import get_db
-from app.models.user import User, UserRole
+from app.models.user import User
 from app.schemas.schedule import (
     AvailabilityRead,
     BookingCreate,
     BookingRead,
     BookingStatusUpdate,
-    DayAvailability,
-    WorkingHoursRead,
-    WorkingHoursResponse,
-    WorkingHoursUpdate,
+    DayOffCreate,
+    DayOffRead,
+    LessonCreate,
+    LessonPatch,
+    LessonRead,
+    SlotRead,
+    SlotsUpdate,
 )
-from app.services.schedule_service import (
-    MAX_RANGE_DAYS,
-    ScheduleService,
-    to_booking_read,
-)
-
+from app.services.schedule_service import MAX_RANGE_DAYS, ScheduleService
 
 router = APIRouter(tags=["Schedule"])
 
@@ -36,21 +33,20 @@ def _check_range(first_day: date, last_day: date) -> None:
         )
 
 
-def _hours_response(rows) -> WorkingHoursResponse:
-    return WorkingHoursResponse(
-        lesson_minutes=settings.LESSON_MINUTES,
-        items=[
-            WorkingHoursRead(
-                weekday=row.weekday,
-                start=row.start_time.strftime("%H:%M"),
-                end=row.end_time.strftime("%H:%M"),
-            )
-            for row in rows
-        ],
-    )
+def _slots(rows) -> list[SlotRead]:
+    return [
+        SlotRead(
+            weekday=row.weekday,
+            start=row.start_time.strftime("%H:%M"),
+            end=row.end_time.strftime("%H:%M"),
+            capacity=row.capacity,
+            title=row.title,
+        )
+        for row in rows
+    ]
 
 
-# --- публично, без входа: гость видит только свободное время ---
+# --- публично, без входа: гость видит только свободные места ---
 
 @router.get("/public/availability", response_model=AvailabilityRead)
 async def public_availability(
@@ -60,39 +56,90 @@ async def public_availability(
 ):
     _check_range(from_date, to_date)
 
-    free = await ScheduleService(db).free_slots(from_date, to_date)
-
-    return AvailabilityRead(
-        lesson_minutes=settings.LESSON_MINUTES,
-        days=[
-            DayAvailability(
-                date=day,
-                slots=[slot.strftime("%H:%M") for slot in slots],
-            )
-            for day, slots in sorted(free.items())
-        ],
-    )
+    return await ScheduleService(db).public_availability(from_date, to_date)
 
 
-# --- рабочие часы учителя ---
+# --- настройка расписания: учитель и помощник ---
 
-@router.get("/schedule/working-hours", response_model=WorkingHoursResponse)
-async def get_working_hours(
-    teacher: User = Depends(require_role(UserRole.TEACHER)),
+@router.get("/schedule/slots", response_model=list[SlotRead])
+async def get_slots(
+    _: User = Depends(require_staff),
     db: AsyncSession = Depends(get_db),
 ):
-    return _hours_response(await ScheduleService(db).get_working_hours(teacher.id))
+    return _slots(await ScheduleService(db).get_slots())
 
 
-@router.put("/schedule/working-hours", response_model=WorkingHoursResponse)
-async def put_working_hours(
-    data: WorkingHoursUpdate,
-    teacher: User = Depends(require_role(UserRole.TEACHER)),
+@router.put("/schedule/slots", response_model=list[SlotRead])
+async def put_slots(
+    data: SlotsUpdate,
+    _: User = Depends(require_staff),
     db: AsyncSession = Depends(get_db),
 ):
-    rows = await ScheduleService(db).replace_working_hours(teacher.id, data.items)
+    return _slots(await ScheduleService(db).replace_slots(data.items))
 
-    return _hours_response(rows)
+
+@router.get("/schedule/days-off", response_model=list[DayOffRead])
+async def get_days_off(
+    from_date: date = Query(alias="from"),
+    to_date: date = Query(alias="to"),
+    _: User = Depends(require_staff),
+    db: AsyncSession = Depends(get_db),
+):
+    _check_range(from_date, to_date)
+
+    rows = await ScheduleService(db).list_days_off(from_date, to_date)
+
+    return [DayOffRead(day=row.day, note=row.note) for row in rows]
+
+
+@router.post("/schedule/days-off", response_model=DayOffRead, status_code=status.HTTP_201_CREATED)
+async def add_day_off(
+    data: DayOffCreate,
+    _: User = Depends(require_staff),
+    db: AsyncSession = Depends(get_db),
+):
+    row = await ScheduleService(db).add_day_off(data.day, data.note)
+
+    return DayOffRead(day=row.day, note=row.note)
+
+
+@router.delete("/schedule/days-off/{day}", status_code=status.HTTP_204_NO_CONTENT)
+async def remove_day_off(
+    day: date,
+    _: User = Depends(require_staff),
+    db: AsyncSession = Depends(get_db),
+):
+    await ScheduleService(db).remove_day_off(day)
+
+
+@router.get("/schedule/lessons", response_model=list[LessonRead])
+async def get_lessons(
+    from_date: date = Query(alias="from"),
+    to_date: date = Query(alias="to"),
+    _: User = Depends(require_staff),
+    db: AsyncSession = Depends(get_db),
+):
+    _check_range(from_date, to_date)
+
+    return await ScheduleService(db).staff_lessons(from_date, to_date)
+
+
+@router.post("/schedule/lessons", response_model=LessonRead, status_code=status.HTTP_201_CREATED)
+async def create_lesson(
+    data: LessonCreate,
+    _: User = Depends(require_staff),
+    db: AsyncSession = Depends(get_db),
+):
+    return await ScheduleService(db).create_lesson(data)
+
+
+@router.patch("/schedule/lessons", response_model=LessonRead)
+async def patch_lesson(
+    data: LessonPatch,
+    _: User = Depends(require_staff),
+    db: AsyncSession = Depends(get_db),
+):
+    return await ScheduleService(db).patch_lesson(data)
 
 
 # --- записи на занятия ---
@@ -104,27 +151,19 @@ async def list_bookings(
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    """Учитель видит все свои занятия, клиент только свои."""
-    bookings = await ScheduleService(db).list_bookings(user, from_date, to_date)
+    """Сотрудники видят все записи, родитель только записи своих детей."""
+    _check_range(from_date, to_date)
 
-    is_teacher = user.role == UserRole.TEACHER.value
-
-    return [to_booking_read(booking, is_teacher) for booking in bookings]
+    return await ScheduleService(db).list_bookings(user, from_date, to_date)
 
 
-@router.post(
-    "/bookings",
-    response_model=BookingRead,
-    status_code=status.HTTP_201_CREATED,
-)
+@router.post("/bookings", response_model=BookingRead, status_code=status.HTTP_201_CREATED)
 async def create_booking(
     data: BookingCreate,
-    client: User = Depends(require_role(UserRole.PARENT, UserRole.STUDENT)),
+    user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    booking = await ScheduleService(db).create_booking(client, data)
-
-    return to_booking_read(booking, for_teacher=False)
+    return await ScheduleService(db).create_booking(user, data)
 
 
 @router.patch("/bookings/{booking_id}/status", response_model=BookingRead)
@@ -134,6 +173,4 @@ async def update_booking_status(
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    booking = await ScheduleService(db).change_status(user, booking_id, data.status)
-
-    return to_booking_read(booking, user.role == UserRole.TEACHER.value)
+    return await ScheduleService(db).change_status(user, booking_id, data.status)

@@ -1,28 +1,48 @@
-import { useEffect, useState } from 'react'
-import { listChildren } from '../api/children'
-import { errorMessage } from '../api/client'
-import { createBooking, getAvailability, getBookings, setBookingStatus } from '../api/schedule'
+import { useState } from 'react'
+import { getHomework } from '../api/learning'
+import { getMyStudents, listStudents } from '../api/people'
+import {
+  createBooking,
+  getAvailability,
+  getBookings,
+  getDaysOff,
+  getLessons,
+  setBookingStatus,
+} from '../api/schedule'
 import { useAuth } from '../auth/useAuth'
 import { Calendar, type DayMark } from '../components/Calendar'
-import { DayPanel } from '../components/DayPanel'
+import { ClientDayPanel } from '../components/ClientDayPanel'
+import { StaffDayPanel } from '../components/StaffDayPanel'
 import { dateOf, monthRange, toDateKey } from '../dates'
-import type { Booking, BookingStatus, Child } from '../types'
+import { useLoad } from '../hooks/useLoad'
+import { isStaff } from '../roles'
+import type {
+  Booking,
+  BookingStatus,
+  DayOff,
+  HomeworkStaff,
+  Lesson,
+  PublicSlot,
+  StudentBrief,
+} from '../types'
 
-interface LoadedData {
-  key: string
-  free: Record<string, string[]>
-  bookings: Booking[]
-  kids: Child[]
-  error: string | null
-}
+type View =
+  | {
+      kind: 'staff'
+      lessons: Lesson[]
+      daysOff: DayOff[]
+      homework: HomeworkStaff[]
+      students: StudentBrief[]
+    }
+  | { kind: 'client'; slots: Record<string, PublicSlot[]>; bookings: Booking[]; students: StudentBrief[] }
 
-// Эти статусы на календаре не отмечаем: время снова свободно.
+// Эти статусы на календаре не отмечаем: место снова свободно.
 const HIDDEN_ON_CALENDAR: BookingStatus[] = ['declined', 'cancelled']
 
 export function ScheduleScreen({ onLogin }: { onLogin?: () => void }) {
   const { user } = useAuth()
   const userId = user?.id ?? null
-  const role = user?.role ?? null
+  const staff = isStaff(user)
 
   const [cursor, setCursor] = useState(() => {
     const now = new Date()
@@ -30,51 +50,64 @@ export function ScheduleScreen({ onLogin }: { onLogin?: () => void }) {
     return { year: now.getFullYear(), month: now.getMonth() }
   })
   const [selected, setSelected] = useState(() => toDateKey(new Date()))
-  const [reloadTick, setReloadTick] = useState(0)
-  const [data, setData] = useState<LoadedData | null>(null)
 
   const { from, to } = monthRange(cursor.year, cursor.month)
-  const key = `${from}|${to}|${userId ?? 'guest'}|${reloadTick}`
 
-  useEffect(() => {
-    let cancelled = false
+  const view = useLoad<View>(async () => {
+    if (staff) {
+      const [lessons, daysOff, homework, students] = await Promise.all([
+        getLessons(from, to),
+        getDaysOff(from, to),
+        getHomework(from, to),
+        listStudents(),
+      ])
 
-    const bookingsRequest = userId === null ? Promise.resolve<Booking[]>([]) : getBookings(from, to)
-    const kidsRequest = role === 'parent' ? listChildren() : Promise.resolve<Child[]>([])
-
-    Promise.all([getAvailability(from, to), bookingsRequest, kidsRequest])
-      .then(([availability, bookings, kids]) => {
-        if (cancelled) return
-
-        setData({
-          key,
-          free: Object.fromEntries(availability.days.map((day) => [day.date, day.slots])),
-          bookings,
-          kids,
-          error: null,
-        })
-      })
-      .catch((error: unknown) => {
-        if (cancelled) return
-
-        setData({ key, free: {}, bookings: [], kids: [], error: errorMessage(error) })
-      })
-
-    return () => {
-      cancelled = true
+      return { kind: 'staff', lessons, daysOff, homework, students }
     }
-  }, [key, from, to, userId, role])
 
-  const loaded = data?.key === key ? data : null
+    const [availability, bookings, mine] = await Promise.all([
+      getAvailability(from, to),
+      userId === null ? Promise.resolve<Booking[]>([]) : getBookings(from, to),
+      userId === null ? Promise.resolve(null) : getMyStudents(),
+    ])
+
+    return {
+      kind: 'client',
+      slots: Object.fromEntries(availability.days.map((day) => [day.date, day.slots])),
+      bookings,
+      students: mine?.students ?? [],
+    }
+  }, `${from}|${to}|${userId ?? 'guest'}|${staff}`)
+
+  const data = view.data
 
   const marks: Record<string, DayMark | undefined> = {}
 
-  if (loaded) {
-    for (const [day, slots] of Object.entries(loaded.free)) {
+  if (data?.kind === 'staff') {
+    for (const lesson of data.lessons) {
+      if (lesson.cancelled) continue
+
+      const day = dateOf(lesson.start)
+      const mark = marks[day] ?? { free: false, bookings: 0 }
+
+      marks[day] = {
+        ...mark,
+        free: mark.free || lesson.seats_left > 0,
+        bookings: mark.bookings + lesson.bookings.length,
+      }
+    }
+
+    for (const item of data.daysOff) {
+      marks[item.day] = { free: false, bookings: 0, off: true }
+    }
+  }
+
+  if (data?.kind === 'client') {
+    for (const [day, slots] of Object.entries(data.slots)) {
       marks[day] = { free: slots.length > 0, bookings: 0 }
     }
 
-    for (const booking of loaded.bookings) {
+    for (const booking of data.bookings) {
       if (HIDDEN_ON_CALENDAR.includes(booking.status)) continue
 
       const day = dateOf(booking.start)
@@ -93,14 +126,6 @@ export function ScheduleScreen({ onLogin }: { onLogin?: () => void }) {
     setSelected(toDateKey(isCurrent ? now : next))
   }
 
-  function reload() {
-    setReloadTick((tick) => tick + 1)
-  }
-
-  const dayBookings = (loaded?.bookings ?? []).filter(
-    (booking) => dateOf(booking.start) === selected,
-  )
-
   return (
     <main className="screen">
       <header className="stack">
@@ -114,17 +139,17 @@ export function ScheduleScreen({ onLogin }: { onLogin?: () => void }) {
         </div>
         <h1>Расписание</h1>
         <p className="lead">
-          {role === 'teacher'
-            ? 'Выберите день, чтобы увидеть все записи.'
-            : role === null
-              ? 'Посмотрите, когда у учителя есть свободное время.'
-              : 'Выберите день и время, чтобы записаться на занятие.'}
+          {staff
+            ? 'Выберите день, чтобы увидеть занятия и записи.'
+            : userId === null
+              ? 'Посмотрите, когда у учителя есть свободные места.'
+              : 'Выберите день и время, чтобы записать ребёнка на занятие.'}
         </p>
       </header>
 
-      {loaded?.error && (
+      {view.error && (
         <p className="alert" role="alert">
-          {loaded.error}
+          {view.error}
         </p>
       )}
 
@@ -137,24 +162,43 @@ export function ScheduleScreen({ onLogin }: { onLogin?: () => void }) {
         onMonthChange={changeMonth}
       />
 
-      <DayPanel
-        key={selected}
-        day={selected}
-        role={role}
-        free={loaded?.free[selected] ?? []}
-        bookings={dayBookings}
-        kids={loaded?.kids ?? []}
-        loading={loaded === null}
-        onLogin={onLogin}
-        onBook={async (start, childId, note) => {
-          await createBooking({ start, child_id: childId, note: note || undefined })
-          reload()
-        }}
-        onStatus={async (id, status) => {
-          await setBookingStatus(id, status)
-          reload()
-        }}
-      />
+      {(data === undefined || data.kind === 'client') && !staff && (
+        <ClientDayPanel
+          key={selected}
+          day={selected}
+          signedIn={userId !== null}
+          slots={data?.kind === 'client' ? (data.slots[selected] ?? []) : []}
+          bookings={
+            data?.kind === 'client'
+              ? data.bookings.filter((booking) => dateOf(booking.start) === selected)
+              : []
+          }
+          students={data?.kind === 'client' ? data.students : []}
+          loading={data === undefined}
+          onLogin={onLogin}
+          onBook={async (start, studentId, note) => {
+            await createBooking({ start, student_id: studentId, note: note || undefined })
+            view.reload()
+          }}
+          onStatus={async (id, status) => {
+            await setBookingStatus(id, status)
+            view.reload()
+          }}
+        />
+      )}
+
+      {staff && (
+        <StaffDayPanel
+          key={selected}
+          day={selected}
+          lessons={data?.kind === 'staff' ? data.lessons.filter((lesson) => dateOf(lesson.start) === selected) : []}
+          dayOff={data?.kind === 'staff' ? (data.daysOff.find((item) => item.day === selected) ?? null) : null}
+          homework={data?.kind === 'staff' ? data.homework : []}
+          students={data?.kind === 'staff' ? data.students : []}
+          loading={data === undefined}
+          onChanged={view.reload}
+        />
+      )}
     </main>
   )
 }

@@ -3,8 +3,6 @@ from typing import Annotated
 
 from pydantic import AfterValidator, BaseModel, Field
 
-from app.models.user import UserRole
-
 _EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
@@ -19,6 +17,7 @@ def _normalize_email(value: str) -> str:
 
 Email = Annotated[str, AfterValidator(_normalize_email)]
 NewPassword = Annotated[str, Field(min_length=8, max_length=128)]
+Code = Annotated[str, Field(min_length=4, max_length=10)]
 
 
 class TelegramAuth(BaseModel):
@@ -36,12 +35,30 @@ class EmailRegister(BaseModel):
     password: NewPassword
     first_name: Annotated[str, Field(min_length=1, max_length=100)]
     last_name: Annotated[str | None, Field(max_length=100)] = None
-    role: UserRole
 
 
-class EmailLink(BaseModel):
+class EmailOnly(BaseModel):
+    email: Email
+
+
+class EmailCode(BaseModel):
+    email: Email
+    code: Code
+
+
+class EmailLinkRequest(BaseModel):
     email: Email
     password: NewPassword
+
+
+class PasswordReset(BaseModel):
+    email: Email
+    code: Code
+    new_password: NewPassword
+
+
+class CodeSent(BaseModel):
+    detail: str = "Code sent"
 
 
 class TokenResponse(BaseModel):
@@ -56,29 +73,3 @@ class RefreshRequest(BaseModel):
 
 class LogoutRequest(BaseModel):
     refresh_token: str
-
-
-
-
-# from pydantic import BaseModel
-
-
-# class TelegramAuth(BaseModel):
-#     telegram_id: int 
-#     username: str | None = None
-#     first_name: str | None = None
-#     last_name: str | None = None
-
-
-# class TokenResponse(BaseModel):
-#     access_token: str
-#     refresh_token: str
-#     token_type: str = "bearer"
-
-
-# class RefreshRequest(BaseModel):
-#     refresh_token: str
-
-
-# class LogoutRequest(BaseModel):
-#     refresh_token: str

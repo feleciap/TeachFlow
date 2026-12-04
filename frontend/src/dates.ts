@@ -68,3 +68,26 @@ export function formatDay(key: string): string {
     }).format(fromDateKey(key)),
   )
 }
+
+/** Время с сервера (UTC без указания пояса) в местном времени устройства: «3 декабря, 10:25». */
+export function formatUtcDateTime(value: string): string {
+  return new Intl.DateTimeFormat('ru-RU', {
+    day: 'numeric',
+    month: 'long',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(new Date(`${value.slice(0, 19)}Z`))
+}
+
+/** «3 декабря» из ключа даты. */
+export function formatShortDay(key: string): string {
+  return new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long' }).format(fromDateKey(key))
+}
+
+export function addDays(key: string, delta: number): string {
+  const date = fromDateKey(key)
+
+  date.setDate(date.getDate() + delta)
+
+  return toDateKey(date)
+}

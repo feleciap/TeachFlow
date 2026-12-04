@@ -1,63 +1,31 @@
-import { useEffect, useState, type FormEvent } from 'react'
-import { createChild, deleteChild, listChildren } from '../api/children'
-import { errorMessage } from '../api/client'
+import { useState, type FormEvent } from 'react'
+import { cancelRequest, getMyStudents, requestLink } from '../api/people'
 import { TextField } from '../components/TextField'
+import { Thread } from '../components/Thread'
+import { useLoad } from '../hooks/useLoad'
 import { useSubmit } from '../hooks/useSubmit'
-import type { Child } from '../types'
+import { studentName } from '../roles'
 
+/** Родитель: привязанные дети и запрос «я родитель такого-то ученика». */
 export function ChildrenScreen() {
-  const [kids, setKids] = useState<Child[] | null>(null)
-  const [loadError, setLoadError] = useState<string | null>(null)
-  const [confirmId, setConfirmId] = useState<number | null>(null)
-
-  const [firstName, setFirstName] = useState('')
-  const [birthYear, setBirthYear] = useState('')
-  const [note, setNote] = useState('')
-
+  const mine = useLoad(getMyStudents, 'mine')
+  const [name, setName] = useState('')
+  const [openChat, setOpenChat] = useState<number | null>(null)
   const add = useSubmit()
   const remove = useSubmit()
 
-  useEffect(() => {
-    let cancelled = false
-
-    listChildren()
-      .then((items) => {
-        if (!cancelled) setKids(items)
-      })
-      .catch((error: unknown) => {
-        if (!cancelled) setLoadError(errorMessage(error))
-      })
-
-    return () => {
-      cancelled = true
-    }
-  }, [])
-
-  function handleAdd(event: FormEvent) {
+  function handleSubmit(event: FormEvent) {
     event.preventDefault()
 
     void add.run(async () => {
-      const created = await createChild({
-        first_name: firstName.trim(),
-        birth_year: birthYear ? Number(birthYear) : undefined,
-        note: note.trim() || undefined,
-      })
-
-      setKids((current) => [...(current ?? []), created])
-      setFirstName('')
-      setBirthYear('')
-      setNote('')
+      await requestLink(name.trim())
+      setName('')
+      mine.reload()
     })
   }
 
-  function handleDelete(id: number) {
-    void remove.run(async () => {
-      await deleteChild(id)
-
-      setKids((current) => (current ?? []).filter((kid) => kid.id !== id))
-      setConfirmId(null)
-    })
-  }
+  const students = mine.data?.students ?? []
+  const requests = mine.data?.requests ?? []
 
   return (
     <main className="screen">
@@ -65,91 +33,86 @@ export function ChildrenScreen() {
         <span className="brand">TeachFlow</span>
         <h1>Дети</h1>
         <p className="lead">
-          Профиль ребёнка ведёте вы, отдельный аккаунт ему не нужен. На профиль записываются
-          занятия, а учитель видит имя ребёнка и ваши контакты.
+          Учитель сам заводит учеников. Напишите, чей вы родитель, и учитель подтвердит связь.
         </p>
       </header>
 
-      {loadError && (
+      {mine.error && (
         <p className="alert" role="alert">
-          {loadError}
+          {mine.error}
         </p>
       )}
 
-      <section className="card stack">
-        <h2>Ваши дети</h2>
+      {mine.loading && <p className="hint">Загружаем…</p>}
 
-        {kids === null && !loadError && <p className="hint">Загружаем…</p>}
-        {kids?.length === 0 && <p className="hint">Пока никого нет. Добавьте ребёнка ниже.</p>}
-
-        <ul className="section-list">
-          {kids?.map((kid) => (
-            <li key={kid.id}>
-              <span className="child-info">
-                <strong>{kid.first_name}</strong>
-                {kid.birth_year && <span className="hint"> · {kid.birth_year} г. р.</span>}
-                {kid.note && <span className="hint child-note">{kid.note}</span>}
-              </span>
-
-              {confirmId === kid.id ? (
-                <span className="child-actions">
-                  <button
-                    className="button-quiet button-danger"
-                    type="button"
-                    disabled={remove.pending}
-                    onClick={() => handleDelete(kid.id)}
-                  >
-                    Удалить
-                  </button>
-                  <button className="button-quiet" type="button" onClick={() => setConfirmId(null)}>
-                    Отмена
-                  </button>
-                </span>
-              ) : (
+      {students.length > 0 && (
+        <section className="card stack">
+          <h2>Ваши дети</h2>
+          {students.map((student) => (
+            <div className="stack" key={student.id}>
+              <div className="row row-between">
+                <strong>{studentName(student)}</strong>
                 <button
                   className="button-quiet"
                   type="button"
-                  onClick={() => setConfirmId(kid.id)}
+                  onClick={() => setOpenChat(openChat === student.id ? null : student.id)}
                 >
-                  Убрать
+                  {openChat === student.id ? 'Скрыть переписку' : 'Написать учителю'}
                 </button>
-              )}
-            </li>
+              </div>
+              {openChat === student.id && <Thread studentId={student.id} />}
+            </div>
           ))}
-        </ul>
+        </section>
+      )}
 
-        {remove.error && (
-          <p className="alert" role="alert">
-            {remove.error}
-          </p>
-        )}
-      </section>
+      {requests.length > 0 && (
+        <section className="card stack">
+          <h2>Запросы</h2>
+          {requests.map((request) => (
+            <div className="row row-between" key={request.id}>
+              <div className="child-info">
+                <strong>{request.requested_name}</strong>
+                <span className="hint">
+                  {request.status === 'pending' ? 'Ждёт подтверждения учителя' : 'Учитель отклонил запрос'}
+                </span>
+              </div>
+              <button
+                className="button-quiet"
+                type="button"
+                disabled={remove.pending}
+                onClick={() =>
+                  void remove.run(async () => {
+                    await cancelRequest(request.id)
+                    mine.reload()
+                  })
+                }
+              >
+                {request.status === 'pending' ? 'Отозвать' : 'Убрать'}
+              </button>
+            </div>
+          ))}
+          {remove.error && (
+            <p className="alert" role="alert">
+              {remove.error}
+            </p>
+          )}
+        </section>
+      )}
 
-      <form className="card stack" onSubmit={handleAdd}>
-        <h2>Добавить ребёнка</h2>
-
+      <form className="card stack" onSubmit={handleSubmit}>
+        <h2>Я родитель ученика</h2>
         <TextField
-          label="Имя"
-          value={firstName}
-          onChange={setFirstName}
-          maxLength={100}
+          label="Имя и фамилия ребёнка"
+          value={name}
+          onChange={setName}
+          maxLength={200}
           required
         />
-        <TextField
-          label="Год рождения (необязательно)"
-          type="number"
-          inputMode="numeric"
-          value={birthYear}
-          onChange={setBirthYear}
-          min={1990}
-          max={new Date().getFullYear()}
-        />
-        <TextField
-          label="Заметка для учителя (необязательно)"
-          value={note}
-          onChange={setNote}
-          maxLength={500}
-        />
+        <p className="hint">
+          Если учитель прислал вам ссылку-приглашение, запрос не нужен: откройте ссылку, и ребёнок
+          привяжется сразу.
+        </p>
 
         {add.error && (
           <p className="alert" role="alert">
@@ -157,8 +120,8 @@ export function ChildrenScreen() {
           </p>
         )}
 
-        <button className="button" type="submit" disabled={add.pending}>
-          {add.pending ? 'Добавляем…' : 'Добавить'}
+        <button className="button" type="submit" disabled={add.pending || name.trim() === ''}>
+          {add.pending ? 'Отправляем…' : 'Отправить запрос учителю'}
         </button>
       </form>
     </main>

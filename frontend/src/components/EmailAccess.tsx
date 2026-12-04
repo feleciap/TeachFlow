@@ -1,14 +1,17 @@
 import { useState, type FormEvent } from 'react'
+import { requestEmailLink } from '../api/auth'
 import { useAuth } from '../auth/useAuth'
 import { useSubmit } from '../hooks/useSubmit'
+import { CodeForm } from './CodeForm'
 import { TextField } from './TextField'
 
 /** Запасной вход: привязать почту к аккаунту, чтобы заходить без Telegram. */
 export function EmailAccess() {
-  const { user, addEmail } = useAuth()
+  const { user, requestEmail, confirmEmail } = useAuth()
   const { pending, error, run } = useSubmit()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [waitingCode, setWaitingCode] = useState(false)
 
   if (user?.email) {
     return (
@@ -21,17 +24,36 @@ export function EmailAccess() {
     )
   }
 
+  if (waitingCode) {
+    return (
+      <section className="stack">
+        <h2>Подтвердите почту</h2>
+        <CodeForm
+          email={email}
+          submitLabel="Подтвердить"
+          onSubmit={(code) => confirmEmail(email, code)}
+          onResend={() => requestEmailLink(email, password)}
+          onBack={() => setWaitingCode(false)}
+        />
+      </section>
+    )
+  }
+
   function handleSubmit(event: FormEvent) {
     event.preventDefault()
 
-    void run(() => addEmail(email, password))
+    void run(async () => {
+      await requestEmail(email, password)
+      setWaitingCode(true)
+    })
   }
 
   return (
     <form className="card stack" onSubmit={handleSubmit}>
       <h2>Вход по почте</h2>
       <p className="lead">
-        Добавьте почту и пароль, чтобы заходить в TeachFlow, даже если Telegram недоступен.
+        Добавьте почту и пароль, чтобы заходить в TeachFlow, даже если Telegram недоступен. Мы пришлём
+        код для подтверждения.
       </p>
 
       <TextField
@@ -61,7 +83,7 @@ export function EmailAccess() {
       )}
 
       <button className="button" type="submit" disabled={pending}>
-        {pending ? 'Сохраняем…' : 'Добавить почту'}
+        {pending ? 'Отправляем…' : 'Получить код'}
       </button>
     </form>
   )

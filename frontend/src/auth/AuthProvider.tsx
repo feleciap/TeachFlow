@@ -1,16 +1,41 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import {
-  linkEmail,
+  confirmEmailLink,
+  finishRegistration,
   loginWithEmail,
   loginWithTelegram,
   logout,
-  registerWithEmail,
+  requestEmailLink,
+  startRegistration,
 } from '../api/auth'
 import { errorMessage, setUnauthorizedHandler, tokenStore } from '../api/client'
-import { getMe, setMyRole } from '../api/users'
+import { getMe } from '../api/users'
 import { getInitData, prepareWebApp } from '../telegram'
-import type { RegisterData, Role, User } from '../types'
+import type { RegisterData, User } from '../types'
 import { AuthContext, type AuthContextValue, type AuthStatus } from './AuthContext'
+
+// После выхода внутри Telegram не входим автоматически, пока человек сам не нажмёт «Войти через Telegram».
+const SIGNED_OUT_KEY = 'tf_signed_out'
+
+function wasSignedOut(): boolean {
+  try {
+    return sessionStorage.getItem(SIGNED_OUT_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
+function setSignedOut(value: boolean): void {
+  try {
+    if (value) {
+      sessionStorage.setItem(SIGNED_OUT_KEY, '1')
+    } else {
+      sessionStorage.removeItem(SIGNED_OUT_KEY)
+    }
+  } catch {
+    // Без хранилища выход действует до перезагрузки.
+  }
+}
 
 interface BootstrapResult {
   user: User | null
@@ -22,7 +47,7 @@ async function runBootstrap(): Promise<BootstrapResult> {
 
   const initData = getInitData()
 
-  if (initData) {
+  if (initData && !wasSignedOut()) {
     // Внутри Telegram личность определяет подписанный initData,
     // а не токены, оставшиеся в браузере от другого аккаунта.
     try {
@@ -96,24 +121,35 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [loadUser],
   )
 
-  const signUpWithEmail = useCallback(
-    async (data: RegisterData) => {
-      await registerWithEmail(data)
+  const signInWithTelegram = useCallback(async () => {
+    await loginWithTelegram(getInitData())
+    setSignedOut(false)
+    setTelegramError(null)
+    await loadUser()
+  }, [loadUser])
+
+  const startSignUp = useCallback((data: RegisterData) => startRegistration(data), [])
+
+  const finishSignUp = useCallback(
+    async (email: string, code: string) => {
+      await finishRegistration(email, code)
       await loadUser()
     },
     [loadUser],
   )
 
-  const chooseRole = useCallback(async (role: Role) => {
-    setUser(await setMyRole(role))
-  }, [])
+  const requestEmail = useCallback((email: string, password: string) => requestEmailLink(email, password), [])
 
-  const addEmail = useCallback(async (email: string, password: string) => {
-    setUser(await linkEmail(email, password))
+  const confirmEmail = useCallback(async (email: string, code: string) => {
+    setUser(await confirmEmailLink(email, code))
   }, [])
 
   const signOut = useCallback(async () => {
     await logout()
+
+    if (getInitData()) setSignedOut(true)
+
+    setTelegramError(null)
     dropSession()
   }, [dropSession])
 
@@ -124,9 +160,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       inTelegram,
       telegramError,
       signInWithEmail,
-      signUpWithEmail,
-      chooseRole,
-      addEmail,
+      signInWithTelegram,
+      startSignUp,
+      finishSignUp,
+      requestEmail,
+      confirmEmail,
+      refreshUser: loadUser,
       signOut,
     }),
     [
@@ -135,9 +174,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       inTelegram,
       telegramError,
       signInWithEmail,
-      signUpWithEmail,
-      chooseRole,
-      addEmail,
+      signInWithTelegram,
+      startSignUp,
+      finishSignUp,
+      requestEmail,
+      confirmEmail,
+      loadUser,
       signOut,
     ],
   )

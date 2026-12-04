@@ -1,28 +1,31 @@
 import { useState, type FormEvent } from 'react'
 import { useSubmit } from '../hooks/useSubmit'
+import { studentName } from '../roles'
+import type { StudentBrief } from '../types'
 import { TextField } from './TextField'
-import type { Child, Role } from '../types'
 
 interface BookingFormProps {
-  /** Время занятия, например 16:00. */
-  time: string
-  role: Role
-  kids: Child[]
-  onBook(childId: number | undefined, note: string): Promise<void>
+  /** Например, «16:00–17:00». */
+  label: string
+  actor: 'staff' | 'parent'
+  students: StudentBrief[]
+  onBook(studentId: number, note: string): Promise<void>
   onCancel(): void
 }
 
-export function BookingForm({ time, role, kids, onBook, onCancel }: BookingFormProps) {
+export function BookingForm({ label, actor, students, onBook, onCancel }: BookingFormProps) {
   const { pending, error, run } = useSubmit()
-  const [childId, setChildId] = useState(kids.length === 1 ? String(kids[0].id) : '')
+  const [studentId, setStudentId] = useState(students.length === 1 ? String(students[0].id) : '')
   const [note, setNote] = useState('')
 
-  const needsChild = role === 'parent'
-
-  if (needsChild && kids.length === 0) {
+  if (students.length === 0) {
     return (
       <div className="card stack">
-        <p>Чтобы записаться, сначала добавьте ребёнка на вкладке «Дети».</p>
+        <p>
+          {actor === 'parent'
+            ? 'Чтобы записаться, сначала привяжите ребёнка на вкладке «Дети»: напишите запрос учителю.'
+            : 'Сначала добавьте ученика на вкладке «Ученики».'}
+        </p>
         <button className="button-quiet" type="button" onClick={onCancel}>
           Закрыть
         </button>
@@ -33,44 +36,44 @@ export function BookingForm({ time, role, kids, onBook, onCancel }: BookingFormP
   function handleSubmit(event: FormEvent) {
     event.preventDefault()
 
-    void run(() => onBook(needsChild ? Number(childId) : undefined, note.trim()))
+    void run(() => onBook(Number(studentId), note.trim()))
   }
 
   return (
     <form className="card stack" onSubmit={handleSubmit}>
-      <h3>Запись на {time}</h3>
+      <h3>Запись на {label}</h3>
 
-      {needsChild && (
-        <div className="field">
-          <label className="field-label" htmlFor="booking-child">
-            Кто занимается
-          </label>
-          <select
-            id="booking-child"
-            value={childId}
-            onChange={(event) => setChildId(event.target.value)}
-            required
-          >
-            <option value="" disabled>
-              Выберите ребёнка
+      <div className="field">
+        <label className="field-label" htmlFor="booking-student">
+          Кто занимается
+        </label>
+        <select
+          id="booking-student"
+          value={studentId}
+          onChange={(event) => setStudentId(event.target.value)}
+          required
+        >
+          <option value="" disabled>
+            Выберите ученика
+          </option>
+          {students.map((student) => (
+            <option key={student.id} value={student.id}>
+              {studentName(student)}
             </option>
-            {kids.map((kid) => (
-              <option key={kid.id} value={kid.id}>
-                {kid.first_name}
-              </option>
-            ))}
-          </select>
-        </div>
-      )}
+          ))}
+        </select>
+      </div>
 
       <TextField
-        label="Комментарий учителю (необязательно)"
+        label="Комментарий (необязательно)"
         value={note}
         onChange={setNote}
         maxLength={500}
       />
 
-      <p className="hint">Запись станет действующей, когда учитель её подтвердит.</p>
+      {actor === 'parent' && (
+        <p className="hint">Запись станет действующей, когда учитель её подтвердит.</p>
+      )}
 
       {error && (
         <p className="alert" role="alert">
@@ -79,10 +82,10 @@ export function BookingForm({ time, role, kids, onBook, onCancel }: BookingFormP
       )}
 
       <button className="button" type="submit" disabled={pending}>
-        {pending ? 'Записываем…' : 'Записаться'}
+        {pending ? 'Записываем…' : 'Записать'}
       </button>
       <button className="button-quiet" type="button" onClick={onCancel}>
-        Выбрать другое время
+        Отмена
       </button>
     </form>
   )

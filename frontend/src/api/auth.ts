@@ -25,20 +25,43 @@ export function loginWithEmail(email: string, password: string): Promise<void> {
   )
 }
 
-export function registerWithEmail(data: RegisterData): Promise<void> {
+/** Шаг 1: на почту уходит код. Аккаунт ещё не создан. */
+export function startRegistration(data: RegisterData): Promise<void> {
+  return api('/auth/email/register', { method: 'POST', body: data, auth: false })
+}
+
+/** Шаг 2: верный код создаёт аккаунт и выдаёт токены. */
+export function finishRegistration(email: string, code: string): Promise<void> {
   return saveTokens(
-    api<TokenPair>('/auth/email/register', {
+    api<TokenPair>('/auth/email/register/verify', {
       method: 'POST',
-      body: data,
+      body: { email, code },
       auth: false,
     }),
   )
 }
 
-export function linkEmail(email: string, password: string): Promise<User> {
-  return api<User>('/auth/email/link', {
+export function resendRegistrationCode(email: string): Promise<void> {
+  return api('/auth/email/resend', { method: 'POST', body: { email }, auth: false })
+}
+
+export function requestEmailLink(email: string, password: string): Promise<void> {
+  return api('/auth/email/link', { method: 'POST', body: { email, password } })
+}
+
+export function confirmEmailLink(email: string, code: string): Promise<User> {
+  return api<User>('/auth/email/link/verify', { method: 'POST', body: { email, code } })
+}
+
+export function forgotPassword(email: string): Promise<void> {
+  return api('/auth/password/forgot', { method: 'POST', body: { email }, auth: false })
+}
+
+export function resetPassword(email: string, code: string, newPassword: string): Promise<void> {
+  return api('/auth/password/reset', {
     method: 'POST',
-    body: { email, password },
+    body: { email, code, new_password: newPassword },
+    auth: false,
   })
 }
 
