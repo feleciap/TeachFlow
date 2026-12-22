@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { getSlots, saveSlots } from '../api/schedule'
-import { WEEKDAYS_FULL } from '../dates'
+import { weekdaysFull } from '../dates'
 import { useLoad } from '../hooks/useLoad'
 import { useSubmit } from '../hooks/useSubmit'
+import { OneTimeLessonForm } from '../components/OneTimeLessonForm'
 import type { SlotTemplate } from '../types'
 
 /** Недельное расписание: любое время начала и конца, любое число мест. */
@@ -37,11 +38,16 @@ export function SlotsScreen() {
     <main className="screen">
       <header className="stack">
         <span className="brand">TeachFlow</span>
-        <h1>Недельное расписание</h1>
+        <h1>Время занятий</h1>
         <p className="lead">
-          Занятия повторяются каждую неделю. Время начала и конца любое, например 14:15–15:00. Число мест
-          1 — индивидуальное занятие, больше — группа. Выходные дни и разовые занятия настраиваются в
-          календаре.
+          Ниже два способа: занятия, которые повторяются каждую неделю, и разовое занятие в один день.
+          Выходные дни отмечаются в календаре.
+        </p>
+        <OneTimeLessonForm />
+        <h2>Каждую неделю</h2>
+        <p className="hint">
+          Время начала и конца любое, например 14:15–15:00. Число мест 1 — индивидуальное занятие, больше —
+          группа. Чтобы закрепить такое время за конкретным учеником, откройте его страницу.
         </p>
       </header>
 
@@ -56,7 +62,7 @@ export function SlotsScreen() {
       {items && (
         <>
           <section className="card stack">
-            {WEEKDAYS_FULL.map((name, weekday) => (
+            {weekdaysFull().map((name, weekday) => (
               <div className="hours-day" key={name}>
                 <div className="hours-day-head">
                   <h2>{name}</h2>

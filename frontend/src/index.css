@@ -3,12 +3,13 @@
   Запасные значения нужны для обычного браузера.
 */
 :root {
-  --fb-page: #eef0f4;
+  --fb-page: #f3f6fb;
   --fb-surface: #ffffff;
-  --fb-text: #16181d;
-  --fb-hint: #5d6573;
-  --fb-accent: #2b50d6;
-  --fb-danger: #c8321f;
+  --fb-text: #1c2a44;
+  --fb-hint: #5b6880;
+  --fb-accent: #2f5fd0;
+  --fb-danger: #c2371f;
+  --highlight: #f6b92c;
 
   --page: var(--tg-theme-secondary-bg-color, var(--fb-page));
   --surface: var(--tg-theme-bg-color, var(--fb-surface));
@@ -17,7 +18,8 @@
   --accent: var(--tg-theme-button-color, var(--fb-accent));
   --accent-text: var(--tg-theme-button-text-color, #ffffff);
   --danger: var(--tg-theme-destructive-text-color, var(--fb-danger));
-  --line: color-mix(in srgb, var(--text) 16%, transparent);
+  --line: color-mix(in srgb, var(--text) 13%, transparent);
+  --shadow: 0 1px 2px rgb(28 42 68 / 6%), 0 4px 14px rgb(28 42 68 / 5%);
 
   /* Цвет роли: учитель, ученик, родитель. Один и тот же на всех экранах. */
   --role-teacher: #1f8a70;
@@ -35,12 +37,13 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --fb-page: #0f1115;
-    --fb-surface: #1a1d24;
-    --fb-text: #eceef2;
-    --fb-hint: #9aa3b2;
-    --fb-accent: #6b8cff;
-    --fb-danger: #ff7b6b;
+    --fb-page: #0f1420;
+    --fb-surface: #19202f;
+    --fb-text: #e8ecf5;
+    --fb-hint: #9aa6bd;
+    --fb-accent: #7f9cf5;
+    --fb-danger: #ff8a78;
+    --shadow: 0 1px 2px rgb(0 0 0 / 30%);
 
     --role-teacher: #3fb996;
     --role-student: #7b98ff;

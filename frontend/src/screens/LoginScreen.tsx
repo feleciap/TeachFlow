@@ -4,6 +4,7 @@ import { useAuth } from '../auth/useAuth'
 import { CodeForm } from '../components/CodeForm'
 import { TextField } from '../components/TextField'
 import { useSubmit } from '../hooks/useSubmit'
+import { useI18n } from '../i18n/useI18n'
 import { getPendingInvite } from '../invite'
 
 type Mode = 'login' | 'register' | 'verify' | 'forgot' | 'reset'
@@ -11,6 +12,7 @@ type Mode = 'login' | 'register' | 'verify' | 'forgot' | 'reset'
 export function LoginScreen({ onBack }: { onBack?: () => void }) {
   const { signInWithEmail, signInWithTelegram, startSignUp, finishSignUp, telegramError, inTelegram } =
     useAuth()
+  const { t } = useI18n()
   const { pending, error, run } = useSubmit()
 
   const [mode, setMode] = useState<Mode>('login')
@@ -44,37 +46,25 @@ export function LoginScreen({ onBack }: { onBack?: () => void }) {
     })
   }
 
-  const titles: Record<Mode, string> = {
-    login: 'Войдите в аккаунт',
-    register: 'Создайте аккаунт',
-    verify: 'Подтвердите почту',
-    forgot: 'Восстановление пароля',
-    reset: 'Новый пароль',
-  }
-
   return (
     <main className="screen">
       <header className="stack">
-        <div className="screen-top">
-          <span className="brand">TeachFlow</span>
-          {onBack && (
+        {onBack && (
+          <div className="screen-top">
             <button className="button-quiet" type="button" onClick={onBack}>
-              К расписанию
+              {t('login.toSchedule')}
             </button>
-          )}
-        </div>
-        <h1>{titles[mode]}</h1>
+          </div>
+        )}
+        <h1>{t(`login.title.${mode}`)}</h1>
         {mode === 'login' && (
           <p className="lead">
-            {inTelegram
-              ? 'Войдите через Telegram или по почте.'
-              : 'Откройте TeachFlow в Telegram или войдите по почте.'}
+            {inTelegram ? t('login.leadTelegram') : t('login.leadWeb')}
           </p>
         )}
         {hasInvite && (mode === 'login' || mode === 'register') && (
           <p className="notice">
-            Вас пригласили в TeachFlow. Войдите или создайте аккаунт, и приглашение примется
-            автоматически.
+            {t('login.invited')}
           </p>
         )}
       </header>
@@ -94,7 +84,7 @@ export function LoginScreen({ onBack }: { onBack?: () => void }) {
       {mode === 'verify' && (
         <CodeForm
           email={email}
-          submitLabel="Подтвердить и войти"
+          submitLabel={t('login.verifyAndSignIn')}
           onSubmit={(code) => finishSignUp(email, code)}
           onResend={() => resendRegistrationCode(email)}
           onBack={() => setMode('register')}
@@ -104,17 +94,17 @@ export function LoginScreen({ onBack }: { onBack?: () => void }) {
       {mode === 'reset' && (
         <CodeForm
           email={email}
-          submitLabel="Сменить пароль"
+          submitLabel={t('login.changePassword')}
           onSubmit={async (code) => {
             await resetPassword(email, code, newPassword)
             setPassword('')
-            setNotice('Пароль изменён. Войдите с новым паролем.')
+            setNotice(t('login.passwordChanged'))
             setMode('login')
           }}
           onBack={() => setMode('forgot')}
         >
           <TextField
-            label="Новый пароль (не короче 8 символов)"
+            label={t('login.newPassword')}
             type="password"
             value={newPassword}
             onChange={setNewPassword}
@@ -131,7 +121,7 @@ export function LoginScreen({ onBack }: { onBack?: () => void }) {
           {mode === 'register' && (
             <>
               <TextField
-                label="Имя"
+                label={t('login.firstName')}
                 value={firstName}
                 onChange={setFirstName}
                 autoComplete="given-name"
@@ -139,7 +129,7 @@ export function LoginScreen({ onBack }: { onBack?: () => void }) {
                 required
               />
               <TextField
-                label="Фамилия (необязательно)"
+                label={t('login.lastName')}
                 value={lastName}
                 onChange={setLastName}
                 autoComplete="family-name"
@@ -149,7 +139,7 @@ export function LoginScreen({ onBack }: { onBack?: () => void }) {
           )}
 
           <TextField
-            label="Почта"
+            label={t('login.email')}
             type="email"
             value={email}
             onChange={setEmail}
@@ -160,7 +150,7 @@ export function LoginScreen({ onBack }: { onBack?: () => void }) {
 
           {mode !== 'forgot' && (
             <TextField
-              label={mode === 'register' ? 'Пароль (не короче 8 символов)' : 'Пароль'}
+              label={mode === 'register' ? t('login.passwordNew') : t('login.password')}
               type="password"
               value={password}
               onChange={setPassword}
@@ -172,7 +162,7 @@ export function LoginScreen({ onBack }: { onBack?: () => void }) {
           )}
 
           {mode === 'forgot' && (
-            <p className="hint">Мы отправим на эту почту код для смены пароля.</p>
+            <p className="hint">{t('login.forgotHint')}</p>
           )}
 
           {error && (
@@ -183,12 +173,12 @@ export function LoginScreen({ onBack }: { onBack?: () => void }) {
 
           <button className="button" type="submit" disabled={pending}>
             {pending
-              ? 'Подождите…'
+              ? t('common.wait')
               : mode === 'register'
-                ? 'Получить код на почту'
+                ? t('login.getCode')
                 : mode === 'forgot'
-                  ? 'Отправить код'
-                  : 'Войти'}
+                  ? t('login.sendCode')
+                  : t('common.signIn')}
           </button>
         </form>
       )}
@@ -196,17 +186,17 @@ export function LoginScreen({ onBack }: { onBack?: () => void }) {
       {mode === 'login' && (
         <>
           <button className="button-quiet" type="button" onClick={() => { setNotice(null); setMode('forgot') }}>
-            Забыли пароль?
+            {t('login.forgot')}
           </button>
           <button className="button-quiet" type="button" onClick={() => { setNotice(null); setMode('register') }}>
-            Нет аккаунта? Создать
+            {t('login.noAccount')}
           </button>
         </>
       )}
 
       {(mode === 'register' || mode === 'forgot') && (
         <button className="button-quiet" type="button" onClick={() => setMode('login')}>
-          Уже есть аккаунт? Войти
+          {t('login.haveAccount')}
         </button>
       )}
     </main>
@@ -214,12 +204,13 @@ export function LoginScreen({ onBack }: { onBack?: () => void }) {
 }
 
 function TelegramButton({ onClick }: { onClick(): Promise<void> }) {
+  const { t } = useI18n()
   const { pending, error, run } = useSubmit()
 
   return (
     <div className="stack">
       <button className="button" type="button" disabled={pending} onClick={() => void run(onClick)}>
-        {pending ? 'Входим…' : 'Войти через Telegram'}
+        {pending ? t('login.telegramPending') : t('login.telegram')}
       </button>
       {error && (
         <p className="alert" role="alert">

@@ -4,6 +4,7 @@ from typing import Annotated
 from pydantic import BaseModel, Field, NaiveDatetime
 
 from app.schemas.people import StudentBrief
+from app.schemas.schedule import BookingRead, PaymentRead
 
 Text = Annotated[str, Field(min_length=1, max_length=2000)]
 
@@ -67,3 +68,35 @@ class MessageRead(BaseModel):
     # Роль автора: teacher, assistant или parent.
     author_role: str
     mine: bool
+
+
+class StudentHomework(BaseModel):
+    """Задание на странице ученика: одна строка на одно задание этого ученика."""
+
+    id: int
+    lesson_start: datetime
+    lesson_title: str | None
+    text: str
+    due_date: date | None
+    done: bool
+    # True: задание всей группе занятия, False: лично этому ученику.
+    group: bool
+
+
+class StudentOverview(BaseModel):
+    """Всё об ученике на одной странице. Заметка учителя приходит только сотрудникам."""
+
+    student: StudentBrief
+    birth_year: int | None
+    staff_note: str | None
+    lessons: list[BookingRead]
+    homework: list[StudentHomework]
+    # Сколько ещё не оплачено за занятия, которые не отменены и не отклонены (только записи с ценой).
+    unpaid_total: int
+    unpaid_count: int
+    # Итоги по деньгам: начислено за прошедшие занятия, внесено, долг и переплата (аванс).
+    charged: int = 0
+    paid_total: int = 0
+    debt: int = 0
+    credit: int = 0
+    payments: list[PaymentRead] = []

@@ -5,11 +5,9 @@ import asyncio
 from app.database.session import AsyncSessionLocal
 from app.schemas.user import UserCreate
 from app.services.user_service import UserService
-from app.database.db import init_db
 
 
 async def main():
-    await init_db()
     async with AsyncSessionLocal() as session:
         service = UserService(session)
 

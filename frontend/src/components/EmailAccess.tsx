@@ -2,12 +2,14 @@ import { useState, type FormEvent } from 'react'
 import { requestEmailLink } from '../api/auth'
 import { useAuth } from '../auth/useAuth'
 import { useSubmit } from '../hooks/useSubmit'
+import { useI18n } from '../i18n/useI18n'
 import { CodeForm } from './CodeForm'
 import { TextField } from './TextField'
 
 /** Запасной вход: привязать почту к аккаунту, чтобы заходить без Telegram. */
 export function EmailAccess() {
   const { user, requestEmail, confirmEmail } = useAuth()
+  const { t } = useI18n()
   const { pending, error, run } = useSubmit()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -16,10 +18,8 @@ export function EmailAccess() {
   if (user?.email) {
     return (
       <section className="card stack">
-        <h2>Вход по почте</h2>
-        <p className="lead">
-          Включён для {user.email}. Если Telegram не откроется, войдите с этой почтой на сайте.
-        </p>
+        <h2>{t('emailAccess.title')}</h2>
+        <p className="lead">{t('emailAccess.enabled', { email: user.email })}</p>
       </section>
     )
   }
@@ -27,10 +27,10 @@ export function EmailAccess() {
   if (waitingCode) {
     return (
       <section className="stack">
-        <h2>Подтвердите почту</h2>
+        <h2>{t('emailAccess.confirmTitle')}</h2>
         <CodeForm
           email={email}
-          submitLabel="Подтвердить"
+          submitLabel={t('emailAccess.confirm')}
           onSubmit={(code) => confirmEmail(email, code)}
           onResend={() => requestEmailLink(email, password)}
           onBack={() => setWaitingCode(false)}
@@ -50,14 +50,11 @@ export function EmailAccess() {
 
   return (
     <form className="card stack" onSubmit={handleSubmit}>
-      <h2>Вход по почте</h2>
-      <p className="lead">
-        Добавьте почту и пароль, чтобы заходить в TeachFlow, даже если Telegram недоступен. Мы пришлём
-        код для подтверждения.
-      </p>
+      <h2>{t('emailAccess.title')}</h2>
+      <p className="lead">{t('emailAccess.lead')}</p>
 
       <TextField
-        label="Почта"
+        label={t('login.email')}
         type="email"
         value={email}
         onChange={setEmail}
@@ -66,7 +63,7 @@ export function EmailAccess() {
         required
       />
       <TextField
-        label="Пароль (не короче 8 символов)"
+        label={t('login.passwordNew')}
         type="password"
         value={password}
         onChange={setPassword}
@@ -83,7 +80,7 @@ export function EmailAccess() {
       )}
 
       <button className="button" type="submit" disabled={pending}>
-        {pending ? 'Отправляем…' : 'Получить код'}
+        {pending ? t('emailAccess.sending') : t('emailAccess.getCode')}
       </button>
     </form>
   )

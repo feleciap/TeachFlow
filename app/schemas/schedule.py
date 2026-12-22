@@ -76,6 +76,13 @@ class BookingRead(BaseModel):
     note: str | None
     # Кто записал: видно только сотрудникам.
     booked_by: str | None
+    price: int | None
+    paid: bool
+
+
+class PaymentUpdate(BaseModel):
+    paid: bool | None = None
+    price: Annotated[int | None, Field(ge=0, le=1_000_000)] = None
 
 
 class LessonRead(BaseModel):
@@ -102,3 +109,31 @@ class LessonPatch(BaseModel):
     cancelled: bool | None = None
     capacity: Annotated[int | None, Field(ge=1, le=30)] = None
     title: Title = None
+
+
+class EnrollmentCreate(BaseModel):
+    weekday: Annotated[int, Field(ge=0, le=6)]
+    start: time
+    # Последний день. Не указан: без срока.
+    until: date | None = None
+
+
+class EnrollmentRead(BaseModel):
+    id: int
+    student_id: int
+    weekday: int
+    start: str
+    end: str | None
+    until: date | None = None
+
+
+class PaymentCreate(BaseModel):
+    amount: Annotated[int, Field(ge=1, le=1_000_000)]
+    note: Annotated[str | None, Field(max_length=200)] = None
+
+
+class PaymentRead(BaseModel):
+    id: int
+    amount: int
+    note: str | None
+    created_at: datetime

@@ -1,4 +1,5 @@
-import { WEEKDAYS_SHORT, formatMonth, toDateKey } from '../dates'
+import { formatMonth, toDateKey, weekdaysShort } from '../dates'
+import { useI18n } from '../i18n/useI18n'
 
 export interface DayMark {
   /** Есть свободное время. */
@@ -19,6 +20,7 @@ interface CalendarProps {
 }
 
 export function Calendar({ year, month, selected, marks, onSelect, onMonthChange }: CalendarProps) {
+  const { t } = useI18n()
   const today = toDateKey(new Date())
   const daysInMonth = new Date(year, month + 1, 0).getDate()
   // getDay(): 0 = воскресенье, а неделя у нас начинается с понедельника.
@@ -29,13 +31,13 @@ export function Calendar({ year, month, selected, marks, onSelect, onMonthChange
   )
 
   return (
-    <section className="calendar" aria-label="Календарь">
+    <section className="calendar" aria-label={t('calendar.label')}>
       <div className="calendar-head">
         <button
           className="calendar-nav"
           type="button"
           onClick={() => onMonthChange(-1)}
-          aria-label="Предыдущий месяц"
+          aria-label={t('calendar.prev')}
         >
           ‹
         </button>
@@ -44,14 +46,14 @@ export function Calendar({ year, month, selected, marks, onSelect, onMonthChange
           className="calendar-nav"
           type="button"
           onClick={() => onMonthChange(1)}
-          aria-label="Следующий месяц"
+          aria-label={t('calendar.next')}
         >
           ›
         </button>
       </div>
 
       <div className="calendar-grid">
-        {WEEKDAYS_SHORT.map((name) => (
+        {weekdaysShort().map((name) => (
           <span className="calendar-weekday" key={name}>
             {name}
           </span>
@@ -77,8 +79,8 @@ export function Calendar({ year, month, selected, marks, onSelect, onMonthChange
               key={day}
               onClick={() => onSelect(day)}
               aria-pressed={day === selected}
-              aria-label={`${Number(day.slice(8))}${mark?.off ? ', выходной' : ''}${mark?.free ? ', есть свободные места' : ''}${
-                mark?.bookings ? `, записей: ${mark.bookings}` : ''
+              aria-label={`${Number(day.slice(8))}${mark?.off ? `, ${t('calendar.off')}` : ''}${mark?.free ? `, ${t('calendar.free')}` : ''}${
+                mark?.bookings ? `, ${t('calendar.bookings', { n: mark.bookings })}` : ''
               }`}
             >
               <span>{Number(day.slice(8))}</span>
@@ -93,10 +95,10 @@ export function Calendar({ year, month, selected, marks, onSelect, onMonthChange
 
       <p className="calendar-legend">
         <span>
-          <i className="dot dot-free" /> Есть свободные места
+          <i className="dot dot-free" /> {t('calendar.legendFree')}
         </span>
         <span>
-          <i className="dot dot-booked" /> Есть записи
+          <i className="dot dot-booked" /> {t('calendar.legendBooked')}
         </span>
       </p>
     </section>

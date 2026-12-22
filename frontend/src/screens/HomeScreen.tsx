@@ -1,47 +1,57 @@
 import { useAuth } from '../auth/useAuth'
+import { useI18n } from '../i18n/useI18n'
 import { EmailAccess } from '../components/EmailAccess'
+import { JoinLinks } from '../components/JoinLinks'
+import { StorefrontForm } from '../components/StorefrontForm'
 import { TeamSection } from '../components/TeamSection'
+import { WorkspaceSection } from '../components/WorkspaceSection'
 import { roleLabel } from '../roles'
+import { useWorkspace } from '../workspace/useWorkspace'
 
 // Разделы, которые ещё в разработке.
-const COMING = ['Домашние задания', 'Комментарии для родителей', 'Отзывы', 'Уведомления в Telegram']
+const COMING = ['home.soon.reviews', 'home.soon.telegram'] as const
 
 export function HomeScreen() {
-  const { user, signOut } = useAuth()
+  const { user } = useAuth()
+  const { t } = useI18n()
+  const { current, role, isStaff, isOwner } = useWorkspace()
 
-  if (!user) return null
+  if (!user || !current || !role) return null
 
-  const displayName = user.first_name ?? user.username ?? 'друг'
+  const displayName = user.first_name ?? user.username ?? t('home.friend')
 
   return (
     <main className="screen">
       <header className="stack">
-        <span className="brand">TeachFlow</span>
-        <h1>Привет, {displayName}</h1>
-        <p className="role-chip" data-role={user.role}>
-          {roleLabel(user.role)}
+        <h1>{t('home.hello', { name: displayName })}</h1>
+        <p className="hint">{current.name}</p>
+        <p className="role-chip" data-role={role}>
+          {roleLabel(role)}
         </p>
       </header>
 
-      {user.role === 'teacher' && <TeamSection />}
+      <WorkspaceSection />
+
+      {isStaff && <JoinLinks />}
+
+      {isOwner && <StorefrontForm key={current.id} />}
+
+      {isOwner && <TeamSection />}
 
       <EmailAccess />
 
       <section className="card stack">
-        <h2>Скоро</h2>
+        <h2>{t('home.soon')}</h2>
         <ul className="section-list">
-          {COMING.map((title) => (
-            <li key={title}>
-              <span>{title}</span>
-              <span className="tag">В разработке</span>
+          {COMING.map((key) => (
+            <li key={key}>
+              <span>{t(key)}</span>
+              <span className="tag">{t('home.soonTag')}</span>
             </li>
           ))}
         </ul>
       </section>
 
-      <button className="button-quiet" type="button" onClick={() => void signOut()}>
-        Выйти из аккаунта
-      </button>
     </main>
   )
 }

@@ -1,9 +1,11 @@
-import type { Availability, Booking, BookingStatus, DayOff, Lesson, SlotTemplate } from '../types'
+import type { Availability, Booking, BookingStatus, DayOff, Enrollment, Lesson, SlotTemplate } from '../types'
 import { api } from './client'
 
-/** Свободные места видны без входа. */
-export const getAvailability = (from: string, to: string) =>
-  api<Availability>(`/public/availability?from=${from}&to=${to}`, { auth: false })
+/** Свободные места видны без входа. slug: код учителя из его ссылки. */
+export const getAvailability = (slug: string, from: string, to: string) =>
+  api<Availability>(`/public/${encodeURIComponent(slug)}/availability?from=${from}&to=${to}`, {
+    auth: false,
+  })
 
 export const getBookings = (from: string, to: string) =>
   api<Booking[]>(`/bookings?from=${from}&to=${to}`)
@@ -42,3 +44,24 @@ export const addDayOff = (day: string, note?: string) =>
 
 export const removeDayOff = (day: string) =>
   api<void>(`/schedule/days-off/${day}`, { method: 'DELETE' })
+
+/** Цена и отметка «оплачено» (сотрудники). */
+export const setPayment = (id: number, data: { paid?: boolean; price?: number }) =>
+  api<Booking>(`/bookings/${id}/payment`, { method: 'PATCH', body: data })
+
+// --- постоянное время ученика ---
+
+export const getEnrollments = (studentId: number) =>
+  api<Enrollment[]>(`/students/${studentId}/enrollments`)
+
+export const addEnrollment = (studentId: number, data: { weekday: number; start: string; until?: string }) =>
+  api<Enrollment[]>(`/students/${studentId}/enrollments`, { method: 'POST', body: data })
+
+export const removeEnrollment = (id: number) => api<void>(`/enrollments/${id}`, { method: 'DELETE' })
+
+// --- оплаты ---
+
+export const addPayment = (studentId: number, data: { amount: number; note?: string }) =>
+  api<{ id: number }>(`/students/${studentId}/payments`, { method: 'POST', body: data })
+
+export const removePayment = (id: number) => api<void>(`/payments/${id}`, { method: 'DELETE' })

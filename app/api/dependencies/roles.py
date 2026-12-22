@@ -1,7 +1,7 @@
 from fastapi import Depends, HTTPException, status
 
-from app.api.dependencies.auth import get_current_user
-from app.models.user import STAFF_ROLES, User, UserRole
+from app.api.dependencies.context import Ctx, get_ctx
+from app.models.user import UserRole
 
 
 def _forbidden() -> HTTPException:
@@ -12,29 +12,23 @@ def _forbidden() -> HTTPException:
 
 
 def require_role(*roles: UserRole):
-    """Пускает только пользователей с одной из указанных ролей."""
+    """Пускает только тех, у кого в этом пространстве одна из указанных ролей."""
     allowed = {role.value for role in roles}
 
-    async def checker(user: User = Depends(get_current_user)) -> User:
-        if user.role not in allowed:
+    async def checker(ctx: Ctx = Depends(get_ctx)) -> Ctx:
+        if ctx.role not in allowed:
             raise _forbidden()
 
-        return user
+        return ctx
 
     return checker
 
 
-async def require_staff(user: User = Depends(get_current_user)) -> User:
-    """Учитель или помощник."""
-    if user.role not in STAFF_ROLES:
-        raise _forbidden()
+# Учитель или помощник.
+require_staff = require_role(UserRole.TEACHER, UserRole.ASSISTANT)
 
-    return user
+# Только учитель (владелец пространства).
+require_owner = require_role(UserRole.TEACHER)
 
-
-async def require_owner(user: User = Depends(get_current_user)) -> User:
-    """Только учитель (владелец установки)."""
-    if user.role != UserRole.TEACHER.value:
-        raise _forbidden()
-
-    return user
+# Родитель.
+require_parent = require_role(UserRole.PARENT)

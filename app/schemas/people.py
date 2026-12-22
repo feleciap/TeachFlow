@@ -4,6 +4,7 @@ from typing import Annotated
 from pydantic import BaseModel, Field
 
 from app.models.user import UserRole
+from app.schemas.workspace import WorkspaceRead
 
 
 class StudentCreate(BaseModel):
@@ -55,11 +56,14 @@ class InviteRead(BaseModel):
 class InvitePreview(BaseModel):
     kind: str
     student_name: str | None
+    workspace_name: str
 
 
 class InviteAccepted(BaseModel):
     kind: str
     student: StudentBrief | None = None
+    # Пространство, в которое человек вступил (фронтенд сразу его выбирает).
+    workspace: WorkspaceRead
 
 
 class ParentRequestCreate(BaseModel):

@@ -15,6 +15,11 @@ class Student(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
 
+    workspace_id: Mapped[int] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"),
+        index=True,
+    )
+
     first_name: Mapped[str] = mapped_column(String(100))
 
     last_name: Mapped[str | None] = mapped_column(String(100), nullable=True)
@@ -42,6 +47,11 @@ class ParentLink(Base):
     __tablename__ = "parent_links"
 
     id: Mapped[int] = mapped_column(primary_key=True)
+
+    workspace_id: Mapped[int] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"),
+        index=True,
+    )
 
     parent_id: Mapped[int] = mapped_column(
         ForeignKey("users.id", ondelete="CASCADE"),

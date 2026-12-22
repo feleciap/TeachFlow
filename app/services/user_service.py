@@ -3,10 +3,8 @@ import asyncio
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.config import settings
-from app.core.owner import is_owner
 from app.core.passwords import hash_password, verify_password
-from app.models.user import User, UserRole
+from app.models.user import User
 from app.repositories.user_repo import UserRepository
 from app.schemas.user import UserCreate
 
@@ -28,20 +26,6 @@ class UserService:
     def __init__(self, session: AsyncSession):
         self.repository = UserRepository(session)
 
-    async def _promote_owner(self, user: User) -> User:
-        """Владелец определяется только по .env и только по подтверждённым данным."""
-        if user.role != UserRole.TEACHER.value and is_owner(
-            user.email,
-            user.telegram_id,
-            settings.OWNER_EMAIL,
-            settings.OWNER_TELEGRAM_ID,
-        ):
-            user.role = UserRole.TEACHER.value
-
-            return await self.repository.save(user)
-
-        return user
-
     async def get_or_create_user(self, user_data: UserCreate) -> User:
         user = await self.repository.get_by_telegram_id(user_data.telegram_id)
 
@@ -58,7 +42,7 @@ class UserService:
             if changed:
                 await self.repository.save(user)
 
-            return await self._promote_owner(user)
+            return user
 
         try:
             user = await self.repository.add(
@@ -67,7 +51,6 @@ class UserService:
                     username=user_data.username,
                     first_name=user_data.first_name,
                     last_name=user_data.last_name,
-                    role=UserRole.PARENT.value,
                 )
             )
         except IntegrityError:
@@ -78,7 +61,7 @@ class UserService:
             if user is None:
                 raise
 
-        return await self._promote_owner(user)
+        return user
 
     @staticmethod
     async def hash(password: str) -> str:
@@ -102,14 +85,13 @@ class UserService:
                     password_hash=password_hash,
                     first_name=first_name,
                     last_name=last_name,
-                    role=UserRole.PARENT.value,
                 )
             )
         except IntegrityError:
             await self.repository.session.rollback()
             raise EmailAlreadyTaken
 
-        return await self._promote_owner(user)
+        return user
 
     async def authenticate_email(self, email: str, password: str) -> User | None:
         user = await self.repository.get_by_email(email)
@@ -119,7 +101,7 @@ class UserService:
         is_valid = await asyncio.to_thread(verify_password, password, stored_hash)
 
         if user and user.password_hash and is_valid:
-            return await self._promote_owner(user)
+            return user
 
         return None
 
@@ -140,7 +122,7 @@ class UserService:
             await self.repository.session.rollback()
             raise EmailAlreadyTaken
 
-        return await self._promote_owner(user)
+        return user
 
     async def reset_password(self, email: str, password_hash: str) -> bool:
         user = await self.repository.get_by_email(email)

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { formatDay, timeOf } from '../dates'
+import { useI18n } from '../i18n/useI18n'
 import type { Booking, BookingStatus, PublicSlot, StudentBrief } from '../types'
 import { BookingCard } from './BookingCard'
 import { BookingForm } from './BookingForm'
@@ -33,6 +34,7 @@ export function ClientDayPanel({
   onBook,
   onStatus,
 }: ClientDayPanelProps) {
+  const { t } = useI18n()
   const [picked, setPicked] = useState<string | null>(null)
 
   const pickedSlot = slots.find((slot) => slot.start === picked)
@@ -41,11 +43,11 @@ export function ClientDayPanel({
     <section className="card stack" aria-live="polite" aria-busy={loading}>
       <h2>{formatDay(day)}</h2>
 
-      {loading && <p className="hint">Загружаем…</p>}
+      {loading && <p className="hint">{t('common.loading')}</p>}
 
       {!loading && bookings.length > 0 && (
         <div className="stack">
-          <h3>Ваши записи</h3>
+          <h3>{t('day.yourBookings')}</h3>
           {bookings.map((booking) => (
             <BookingCard key={booking.id} booking={booking} actor="parent" onStatus={onStatus} />
           ))}
@@ -54,9 +56,9 @@ export function ClientDayPanel({
 
       {!loading && (
         <div className="stack">
-          <h3>Свободное время</h3>
+          <h3>{t('day.freeTime')}</h3>
 
-          {slots.length === 0 && <p className="hint">На этот день свободных мест нет.</p>}
+          {slots.length === 0 && <p className="hint">{t('day.noFree')}</p>}
 
           {slots.length > 0 && (
             <div className="slots">
@@ -69,13 +71,13 @@ export function ClientDayPanel({
                 >
                   <span>{slotLabel(slot)}</span>
                   {slot.title && <small>{slot.title}</small>}
-                  {slot.capacity > 1 && <small>мест: {slot.seats_left}</small>}
+                  {slot.capacity > 1 && <small>{t('day.seats', { n: slot.seats_left })}</small>}
                 </button>
               ))}
             </div>
           )}
 
-          {!signedIn && slots.length > 0 && <p className="hint">Чтобы записаться, войдите в аккаунт.</p>}
+          {!signedIn && slots.length > 0 && <p className="hint">{t('day.signInToBook')}</p>}
         </div>
       )}
 

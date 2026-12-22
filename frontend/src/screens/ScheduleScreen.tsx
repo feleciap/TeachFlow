@@ -13,9 +13,11 @@ import { useAuth } from '../auth/useAuth'
 import { Calendar, type DayMark } from '../components/Calendar'
 import { ClientDayPanel } from '../components/ClientDayPanel'
 import { StaffDayPanel } from '../components/StaffDayPanel'
+import { Storefront } from '../components/Storefront'
 import { dateOf, monthRange, toDateKey } from '../dates'
 import { useLoad } from '../hooks/useLoad'
-import { isStaff } from '../roles'
+import { useI18n } from '../i18n/useI18n'
+import { useOptionalWorkspace } from '../workspace/useWorkspace'
 import type {
   Booking,
   BookingStatus,
@@ -39,10 +41,22 @@ type View =
 // Эти статусы на календаре не отмечаем: место снова свободно.
 const HIDDEN_ON_CALENDAR: BookingStatus[] = ['declined', 'cancelled']
 
-export function ScheduleScreen({ onLogin }: { onLogin?: () => void }) {
+/** slug: код учителя для гостя. Вошедший человек берёт учителя из выбранного пространства. */
+export function ScheduleScreen({
+  onLogin,
+  slug,
+  storefront = true,
+}: {
+  onLogin?: () => void
+  slug?: string
+  storefront?: boolean
+}) {
   const { user } = useAuth()
+  const { t } = useI18n()
+  const workspace = useOptionalWorkspace()
   const userId = user?.id ?? null
-  const staff = isStaff(user)
+  const staff = workspace?.isStaff ?? false
+  const teacherSlug = workspace?.current?.slug ?? slug ?? ''
 
   const [cursor, setCursor] = useState(() => {
     const now = new Date()
@@ -66,7 +80,7 @@ export function ScheduleScreen({ onLogin }: { onLogin?: () => void }) {
     }
 
     const [availability, bookings, mine] = await Promise.all([
-      getAvailability(from, to),
+      getAvailability(teacherSlug, from, to),
       userId === null ? Promise.resolve<Booking[]>([]) : getBookings(from, to),
       userId === null ? Promise.resolve(null) : getMyStudents(),
     ])
@@ -77,7 +91,7 @@ export function ScheduleScreen({ onLogin }: { onLogin?: () => void }) {
       bookings,
       students: mine?.students ?? [],
     }
-  }, `${from}|${to}|${userId ?? 'guest'}|${staff}`)
+  }, `${from}|${to}|${userId ?? 'guest'}|${staff}|${teacherSlug}`)
 
   const data = view.data
 
@@ -129,21 +143,13 @@ export function ScheduleScreen({ onLogin }: { onLogin?: () => void }) {
   return (
     <main className="screen">
       <header className="stack">
-        <div className="screen-top">
-          <span className="brand">TeachFlow</span>
-          {onLogin && (
-            <button className="button-quiet" type="button" onClick={onLogin}>
-              Войти
-            </button>
-          )}
-        </div>
-        <h1>Расписание</h1>
+        <h1>{t('schedule.title')}</h1>
         <p className="lead">
           {staff
-            ? 'Выберите день, чтобы увидеть занятия и записи.'
+            ? t('schedule.leadStaff')
             : userId === null
-              ? 'Посмотрите, когда у учителя есть свободные места.'
-              : 'Выберите день и время, чтобы записать ребёнка на занятие.'}
+              ? t('schedule.leadGuest')
+              : t('schedule.leadParent')}
         </p>
       </header>
 
@@ -152,6 +158,8 @@ export function ScheduleScreen({ onLogin }: { onLogin?: () => void }) {
           {view.error}
         </p>
       )}
+
+      {!staff && storefront && teacherSlug && <Storefront slug={teacherSlug} />}
 
       <Calendar
         year={cursor.year}

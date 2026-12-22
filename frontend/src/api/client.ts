@@ -1,4 +1,5 @@
 import { API_URL } from '../config'
+import { translate, translateIfKnown } from '../i18n/core'
 import type { TokenPair } from '../types'
 
 const ACCESS_KEY = 'tf_access_token'
@@ -46,6 +47,16 @@ export const tokenStore = {
   },
 }
 
+let workspaceId: number | null = null
+
+/** Какое пространство выбрано: уходит в заголовке X-Workspace-Id с каждым запросом. */
+export const workspaceStore = {
+  get: () => workspaceId,
+  set(id: number | null): void {
+    workspaceId = id
+  },
+}
+
 export class ApiError extends Error {
   status: number
 
@@ -56,53 +67,8 @@ export class ApiError extends Error {
   }
 }
 
-const GENERIC_ERROR = 'Что-то пошло не так. Попробуйте ещё раз'
-
-const DETAIL_MESSAGES: Record<string, string> = {
-  'Wrong email or password': 'Неверная почта или пароль',
-  'Email already registered': 'Эта почта уже зарегистрирована. Войдите в аккаунт',
-  'Email already set for this account': 'К этому аккаунту уже привязана почта',
-  'Too many attempts. Try again later': 'Слишком много попыток. Попробуйте позже',
-  'Code already sent. Wait a minute': 'Код уже отправлен. Подождите минуту и запросите новый',
-  'Invalid or expired code': 'Код неверный или устарел',
-  'Registration expired. Start again': 'Время подтверждения истекло. Начните регистрацию заново',
-  'Invalid Telegram data': 'Telegram не подтвердил вход. Откройте приложение из бота ещё раз',
-  'Not enough permissions': 'Это действие недоступно для вашей роли',
-  'Student not found': 'Ученик не найден',
-  'Student is not linked': 'Этот ученик не привязан к вашему аккаунту',
-  'Student already has a lesson at this time': 'У ученика уже есть занятие в это время',
-  'Link not found': 'Связь не найдена',
-  'Request not found': 'Запрос не найден или уже обработан',
-  'Too many open requests': 'Слишком много запросов ждут ответа учителя',
-  'Already linked': 'Этот родитель уже привязан к ученику',
-  'Request has no name': 'В запросе нет имени ребёнка',
-  'Invite not found or expired': 'Приглашение недействительно или устарело',
-  'Only parents can use this invite': 'Это приглашение для родителей',
-  'Assistant not found': 'Помощник не найден',
-  'Lesson already started': 'Занятие уже началось',
-  'Too far ahead': 'На такую дату пока нельзя записаться',
-  'Lesson not found': 'Занятие не найдено',
-  'Lesson cancelled': 'Занятие отменено',
-  'Lesson is full': 'На это занятие мест больше нет',
-  'Already booked': 'Этот ученик уже записан на это занятие',
-  'Too many pending bookings': 'Слишком много записей ждут подтверждения. Дождитесь ответа учителя',
-  'Status change not allowed': 'Сейчас нельзя изменить статус этой записи',
-  'Booking not found': 'Запись не найдена',
-  'Invalid slot': 'Проверьте время: начало раньше конца, мест от 1 до 30',
-  'Slots overlap': 'Занятия в этот день пересекаются по времени',
-  'Lesson already exists': 'Занятие в это время уже есть',
-  'Capacity below booked seats': 'Мест не может быть меньше, чем уже записано',
-  'Day has bookings': 'В этот день есть записи. Сначала отмените занятия',
-  'Day off': 'В этот день выходной',
-  'Invalid date range': 'Некорректный период',
-  'Homework not found': 'Задание не найдено',
-  'Student is not in this lesson': 'Этот ученик не записан на занятие',
-  'Lesson has no students': 'На занятие пока никто не записан',
-  'Message not found': 'Сообщение не найдено',
-}
-
 export function errorMessage(error: unknown): string {
-  return error instanceof ApiError ? error.message : GENERIC_ERROR
+  return error instanceof ApiError ? error.message : translate('common.generic')
 }
 
 async function toApiError(response: Response): Promise<ApiError> {
@@ -114,15 +80,17 @@ async function toApiError(response: Response): Promise<ApiError> {
     detail = undefined
   }
 
-  if (typeof detail === 'string' && DETAIL_MESSAGES[detail]) {
-    return new ApiError(response.status, DETAIL_MESSAGES[detail])
+  const known = typeof detail === 'string' ? translateIfKnown(`err:${detail}`) : null
+
+  if (known) {
+    return new ApiError(response.status, known)
   }
 
   if (response.status === 422) {
-    return new ApiError(response.status, 'Проверьте введённые данные')
+    return new ApiError(response.status, translate('common.checkData'))
   }
 
-  return new ApiError(response.status, GENERIC_ERROR)
+  return new ApiError(response.status, translate('common.generic'))
 }
 
 interface RequestOptions {
@@ -145,6 +113,10 @@ async function send(
 
   if (auth && token) {
     headers.Authorization = `Bearer ${token}`
+  }
+
+  if (auth && workspaceId !== null) {
+    headers['X-Workspace-Id'] = String(workspaceId)
   }
 
   try {

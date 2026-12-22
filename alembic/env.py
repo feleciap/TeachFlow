@@ -9,6 +9,14 @@ from alembic import context
 from app.core.config import settings
 from app.database.base import Base
 
+# Импорт нужен, чтобы Alembic увидел все таблицы (autogenerate и alembic check).
+import app.models.invite  # noqa: F401
+import app.models.learning  # noqa: F401
+import app.models.schedule  # noqa: F401
+import app.models.student  # noqa: F401
+import app.models.user  # noqa: F401
+import app.models.workspace  # noqa: F401
+
 config = context.config
 
 config.set_main_option(
@@ -40,6 +48,7 @@ def do_run_migrations(connection: Connection) -> None:
     context.configure(
         connection=connection,
         target_metadata=target_metadata,
+        compare_type=True,
     )
 
     with context.begin_transaction():

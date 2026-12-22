@@ -1,7 +1,7 @@
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.user import STAFF_ROLES, User
+from app.models.user import User
 
 
 class UserRepository:
@@ -24,13 +24,6 @@ class UserRepository:
         result = await self.session.execute(select(User).where(User.email == email))
 
         return result.scalar_one_or_none()
-
-    async def list_staff(self) -> list[User]:
-        result = await self.session.execute(
-            select(User).where(User.role.in_(STAFF_ROLES)).order_by(User.id)
-        )
-
-        return list(result.scalars())
 
     async def add(self, user: User) -> User:
         self.session.add(user)

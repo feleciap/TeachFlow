@@ -3,10 +3,9 @@ from datetime import date
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.dependencies.auth import get_current_user
+from app.api.dependencies.context import Ctx, get_ctx
 from app.api.dependencies.roles import require_staff
 from app.database.session import get_db
-from app.models.user import User
 from app.schemas.schedule import (
     AvailabilityRead,
     BookingCreate,
@@ -14,13 +13,20 @@ from app.schemas.schedule import (
     BookingStatusUpdate,
     DayOffCreate,
     DayOffRead,
+    EnrollmentCreate,
+    EnrollmentRead,
     LessonCreate,
     LessonPatch,
     LessonRead,
+    PaymentCreate,
+    PaymentRead,
+    PaymentUpdate,
     SlotRead,
     SlotsUpdate,
 )
+from app.services.payment_service import PaymentService
 from app.services.schedule_service import MAX_RANGE_DAYS, ScheduleService
+from app.services.workspace_service import WorkspaceService
 
 router = APIRouter(tags=["Schedule"])
 
@@ -48,46 +54,52 @@ def _slots(rows) -> list[SlotRead]:
 
 # --- публично, без входа: гость видит только свободные места ---
 
-@router.get("/public/availability", response_model=AvailabilityRead)
+@router.get("/public/{slug}/availability", response_model=AvailabilityRead)
 async def public_availability(
+    slug: str,
     from_date: date = Query(alias="from"),
     to_date: date = Query(alias="to"),
     db: AsyncSession = Depends(get_db),
 ):
     _check_range(from_date, to_date)
 
-    return await ScheduleService(db).public_availability(from_date, to_date)
+    workspace = await WorkspaceService(db).by_slug(slug)
+
+    if workspace is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Workspace not found")
+
+    return await ScheduleService(db, workspace.id).public_availability(from_date, to_date)
 
 
 # --- настройка расписания: учитель и помощник ---
 
 @router.get("/schedule/slots", response_model=list[SlotRead])
 async def get_slots(
-    _: User = Depends(require_staff),
+    ctx: Ctx = Depends(require_staff),
     db: AsyncSession = Depends(get_db),
 ):
-    return _slots(await ScheduleService(db).get_slots())
+    return _slots(await ScheduleService(db, ctx.workspace_id).get_slots())
 
 
 @router.put("/schedule/slots", response_model=list[SlotRead])
 async def put_slots(
     data: SlotsUpdate,
-    _: User = Depends(require_staff),
+    ctx: Ctx = Depends(require_staff),
     db: AsyncSession = Depends(get_db),
 ):
-    return _slots(await ScheduleService(db).replace_slots(data.items))
+    return _slots(await ScheduleService(db, ctx.workspace_id).replace_slots(data.items))
 
 
 @router.get("/schedule/days-off", response_model=list[DayOffRead])
 async def get_days_off(
     from_date: date = Query(alias="from"),
     to_date: date = Query(alias="to"),
-    _: User = Depends(require_staff),
+    ctx: Ctx = Depends(require_staff),
     db: AsyncSession = Depends(get_db),
 ):
     _check_range(from_date, to_date)
 
-    rows = await ScheduleService(db).list_days_off(from_date, to_date)
+    rows = await ScheduleService(db, ctx.workspace_id).list_days_off(from_date, to_date)
 
     return [DayOffRead(day=row.day, note=row.note) for row in rows]
 
@@ -95,10 +107,10 @@ async def get_days_off(
 @router.post("/schedule/days-off", response_model=DayOffRead, status_code=status.HTTP_201_CREATED)
 async def add_day_off(
     data: DayOffCreate,
-    _: User = Depends(require_staff),
+    ctx: Ctx = Depends(require_staff),
     db: AsyncSession = Depends(get_db),
 ):
-    row = await ScheduleService(db).add_day_off(data.day, data.note)
+    row = await ScheduleService(db, ctx.workspace_id).add_day_off(data.day, data.note)
 
     return DayOffRead(day=row.day, note=row.note)
 
@@ -106,40 +118,40 @@ async def add_day_off(
 @router.delete("/schedule/days-off/{day}", status_code=status.HTTP_204_NO_CONTENT)
 async def remove_day_off(
     day: date,
-    _: User = Depends(require_staff),
+    ctx: Ctx = Depends(require_staff),
     db: AsyncSession = Depends(get_db),
 ):
-    await ScheduleService(db).remove_day_off(day)
+    await ScheduleService(db, ctx.workspace_id).remove_day_off(day)
 
 
 @router.get("/schedule/lessons", response_model=list[LessonRead])
 async def get_lessons(
     from_date: date = Query(alias="from"),
     to_date: date = Query(alias="to"),
-    _: User = Depends(require_staff),
+    ctx: Ctx = Depends(require_staff),
     db: AsyncSession = Depends(get_db),
 ):
     _check_range(from_date, to_date)
 
-    return await ScheduleService(db).staff_lessons(from_date, to_date)
+    return await ScheduleService(db, ctx.workspace_id).staff_lessons(from_date, to_date)
 
 
 @router.post("/schedule/lessons", response_model=LessonRead, status_code=status.HTTP_201_CREATED)
 async def create_lesson(
     data: LessonCreate,
-    _: User = Depends(require_staff),
+    ctx: Ctx = Depends(require_staff),
     db: AsyncSession = Depends(get_db),
 ):
-    return await ScheduleService(db).create_lesson(data)
+    return await ScheduleService(db, ctx.workspace_id).create_lesson(data)
 
 
 @router.patch("/schedule/lessons", response_model=LessonRead)
 async def patch_lesson(
     data: LessonPatch,
-    _: User = Depends(require_staff),
+    ctx: Ctx = Depends(require_staff),
     db: AsyncSession = Depends(get_db),
 ):
-    return await ScheduleService(db).patch_lesson(data)
+    return await ScheduleService(db, ctx.workspace_id).patch_lesson(data)
 
 
 # --- записи на занятия ---
@@ -148,29 +160,100 @@ async def patch_lesson(
 async def list_bookings(
     from_date: date = Query(alias="from"),
     to_date: date = Query(alias="to"),
-    user: User = Depends(get_current_user),
+    ctx: Ctx = Depends(get_ctx),
     db: AsyncSession = Depends(get_db),
 ):
     """Сотрудники видят все записи, родитель только записи своих детей."""
     _check_range(from_date, to_date)
 
-    return await ScheduleService(db).list_bookings(user, from_date, to_date)
+    return await ScheduleService(db, ctx.workspace_id).list_bookings(ctx.user, ctx.is_staff, from_date, to_date)
 
 
 @router.post("/bookings", response_model=BookingRead, status_code=status.HTTP_201_CREATED)
 async def create_booking(
     data: BookingCreate,
-    user: User = Depends(get_current_user),
+    ctx: Ctx = Depends(get_ctx),
     db: AsyncSession = Depends(get_db),
 ):
-    return await ScheduleService(db).create_booking(user, data)
+    return await ScheduleService(db, ctx.workspace_id).create_booking(ctx.user, ctx.is_staff, data)
 
 
 @router.patch("/bookings/{booking_id}/status", response_model=BookingRead)
 async def update_booking_status(
     booking_id: int,
     data: BookingStatusUpdate,
-    user: User = Depends(get_current_user),
+    ctx: Ctx = Depends(get_ctx),
     db: AsyncSession = Depends(get_db),
 ):
-    return await ScheduleService(db).change_status(user, booking_id, data.status)
+    return await ScheduleService(db, ctx.workspace_id).change_status(ctx.user, ctx.is_staff, booking_id, data.status)
+
+
+@router.patch("/bookings/{booking_id}/payment", response_model=BookingRead)
+async def update_booking_payment(
+    booking_id: int,
+    data: PaymentUpdate,
+    ctx: Ctx = Depends(require_staff),
+    db: AsyncSession = Depends(get_db),
+):
+    """Цена и отметка «оплачено»: ставит учитель или помощник."""
+    return await ScheduleService(db, ctx.workspace_id).update_payment(booking_id, data)
+
+
+# --- постоянное время ученика: каждую неделю в этот день и час ---
+
+@router.get("/students/{student_id}/enrollments", response_model=list[EnrollmentRead])
+async def list_enrollments(
+    student_id: int,
+    ctx: Ctx = Depends(require_staff),
+    db: AsyncSession = Depends(get_db),
+):
+    return await ScheduleService(db, ctx.workspace_id).list_enrollments(student_id)
+
+
+@router.post(
+    "/students/{student_id}/enrollments",
+    response_model=list[EnrollmentRead],
+    status_code=status.HTTP_201_CREATED,
+)
+async def create_enrollment(
+    student_id: int,
+    data: EnrollmentCreate,
+    ctx: Ctx = Depends(require_staff),
+    db: AsyncSession = Depends(get_db),
+):
+    """Закрепить время за учеником: записи создаются на ближайшие недели и потом продлеваются сами."""
+    return await ScheduleService(db, ctx.workspace_id).create_enrollment(student_id, data)
+
+
+@router.delete("/enrollments/{enrollment_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_enrollment(
+    enrollment_id: int,
+    ctx: Ctx = Depends(require_staff),
+    db: AsyncSession = Depends(get_db),
+):
+    await ScheduleService(db, ctx.workspace_id).delete_enrollment(enrollment_id)
+
+
+# --- оплаты: учитель вносит деньги, занятия закрываются по порядку ---
+
+@router.post(
+    "/students/{student_id}/payments",
+    response_model=PaymentRead,
+    status_code=status.HTTP_201_CREATED,
+)
+async def add_payment(
+    student_id: int,
+    data: PaymentCreate,
+    ctx: Ctx = Depends(require_staff),
+    db: AsyncSession = Depends(get_db),
+):
+    return await PaymentService(db, ctx.workspace_id).add(student_id, data)
+
+
+@router.delete("/payments/{payment_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_payment(
+    payment_id: int,
+    ctx: Ctx = Depends(require_staff),
+    db: AsyncSession = Depends(get_db),
+):
+    await PaymentService(db, ctx.workspace_id).delete(payment_id)

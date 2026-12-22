@@ -3,6 +3,8 @@ services:
     build: .
 
     container_name: teachflow_app
+    command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000"
+
 
     ports:
       - "8000:8000"
@@ -11,8 +13,10 @@ services:
       - .env
 
     depends_on:
-      - db
-      - redis
+      db: 
+        condition: service_healthy
+      redis:
+        condition: service_started      
 
   bot:
     build: .
@@ -38,7 +42,13 @@ services:
       POSTGRES_DB: app_db
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
-
+    
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d app_db"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    
     ports:
       - "5433:5432"
 

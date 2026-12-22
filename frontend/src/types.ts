@@ -7,7 +7,44 @@ export interface User {
   username: string | null
   first_name: string | null
   last_name: string | null
+}
+
+/** Пространство одного учителя глазами человека, который в нём состоит. */
+export interface Workspace {
+  id: number
+  name: string
+  slug: string
+  /** Роль человека именно в этом пространстве. */
   role: Role
+  plan: 'trial' | 'active' | 'expired'
+  trial_ends_at: string | null
+  /** Общие ссылки для родителей. Приходят только учителю и помощнику. */
+  bot_link: string | null
+  web_link: string | null
+  about: string | null
+  /** Цена одного занятия, ₽ */
+  lesson_price: number | null
+  city: string | null
+  teaching_format: TeachingFormat | null
+  contact_phone: string | null
+  contact_telegram: string | null
+  contact_whatsapp: string | null
+  /** Фото (data URL). Приходит только сотрудникам. */
+  photo: string | null
+}
+
+export type TeachingFormat = 'in_person' | 'online' | 'both'
+
+export interface PublicWorkspace {
+  name: string
+  about: string | null
+  lesson_price: number | null
+  city: string | null
+  teaching_format: TeachingFormat | null
+  contact_phone: string | null
+  contact_telegram: string | null
+  contact_whatsapp: string | null
+  photo: string | null
 }
 
 export interface StudentBrief {
@@ -59,6 +96,7 @@ export interface Invite {
 export interface InvitePreview {
   kind: 'assistant' | 'parent'
   student_name: string | null
+  workspace_name: string
 }
 
 export interface TeamMember {
@@ -81,6 +119,9 @@ export interface Booking {
   note: string | null
   /** Кто записал. Приходит только сотрудникам. */
   booked_by: string | null
+  /** Цена занятия, ₽ (null: цена не задана) */
+  price: number | null
+  paid: boolean
 }
 
 export interface PublicSlot {
@@ -169,4 +210,51 @@ export interface Message {
   author_name: string
   author_role: Role
   mine: boolean
+}
+
+export interface StudentHomework {
+  id: number
+  lesson_start: string
+  lesson_title: string | null
+  text: string
+  due_date: string | null
+  done: boolean
+  /** true: задание всей группе, false: лично ученику */
+  group: boolean
+}
+
+export interface StudentOverview {
+  student: StudentBrief
+  birth_year: number | null
+  /** Только для сотрудников */
+  staff_note: string | null
+  lessons: Booking[]
+  homework: StudentHomework[]
+  unpaid_total: number
+  unpaid_count: number
+  /** Начислено за прошедшие занятия, внесено, долг и аванс. */
+  charged: number
+  paid_total: number
+  debt: number
+  credit: number
+  payments: PaymentRecord[]
+}
+
+export interface PaymentRecord {
+  id: number
+  amount: number
+  note: string | null
+  created_at: string
+}
+
+/** Постоянное время ученика: каждую неделю в этот день и час. */
+export interface Enrollment {
+  id: number
+  student_id: number
+  /** 0 = понедельник */
+  weekday: number
+  start: string
+  end: string | null
+  /** Последний день действия; null: без срока. */
+  until: string | null
 }

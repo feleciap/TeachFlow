@@ -6,7 +6,6 @@
 import asyncio
 from datetime import date, datetime, time
 
-from app.core.owner import is_owner
 from app.services.slots import (
     LessonInfo,
     SlotTemplate,
@@ -219,17 +218,6 @@ def test_resend_keeps_payload_and_replaces_code():
         assert await service.verify("register", "a@b.co", new) == {"name": "Аня"}
 
     run(scenario())
-
-
-# --- владелец ---
-
-
-def test_owner_rule():
-    assert is_owner("Teacher@School.ru", None, "teacher@school.ru", 0)
-    assert is_owner(None, 42, "", 42)
-    assert not is_owner("other@school.ru", 7, "teacher@school.ru", 42)
-    assert not is_owner(None, None, "", 0)
-    assert not is_owner("x@y.z", 0, "", 0)
 
 
 if __name__ == "__main__":

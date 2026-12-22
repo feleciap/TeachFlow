@@ -1,48 +1,96 @@
-// Приглашение приходит в адресе (?invite=...). Запоминаем его на время входа или регистрации.
-const KEY = 'tf_invite'
+// Ссылки приходят в адресе: /t/<имя> или ?join=<имя> (общая ссылка учителя) и ?invite=<токен> (личное приглашение).
+// Запоминаем их на время входа или регистрации.
+const INVITE_KEY = 'tf_invite'
+const JOIN_KEY = 'tf_join'
 
-function read(): string | null {
+const memory: Record<string, string | null> = { [INVITE_KEY]: null, [JOIN_KEY]: null }
+
+function read(key: string): string | null {
   try {
-    return sessionStorage.getItem(KEY)
+    return sessionStorage.getItem(key)
   } catch {
     return null
   }
 }
 
-let memory: string | null = null
+function remember(key: string, value: string): void {
+  memory[key] = value
+
+  try {
+    sessionStorage.setItem(key, value)
+  } catch {
+    // Останется только копия в памяти.
+  }
+}
+
+function forget(key: string): void {
+  memory[key] = null
+
+  try {
+    sessionStorage.removeItem(key)
+  } catch {
+    // Ничего страшного.
+  }
+}
 
 // Выполняется один раз при загрузке страницы.
 function captureFromUrl(): void {
   const url = new URL(window.location.href)
-  const token = url.searchParams.get('invite')
+  let found = false
 
-  if (!token) return
+  for (const [param, key] of [
+    ['invite', INVITE_KEY],
+    ['join', JOIN_KEY],
+  ] as const) {
+    const value = url.searchParams.get(param)
 
-  memory = token
+    if (!value) continue
 
-  try {
-    sessionStorage.setItem(KEY, token)
-  } catch {
-    // Останется только копия в памяти.
+    remember(key, value)
+    url.searchParams.delete(param)
+    found = true
   }
 
-  // Убираем токен из адреса, чтобы им не поделились случайно.
-  url.searchParams.delete('invite')
-  window.history.replaceState(null, '', url.pathname + url.search + url.hash)
+  // Короткая ссылка учителя: /t/<имя>. После неё остаёмся на главной.
+  const short = /^\/t\/([A-Za-z0-9-]{3,32})\/?$/.exec(url.pathname)?.[1]
+
+  if (short) {
+    remember(JOIN_KEY, short.toLowerCase())
+    url.pathname = '/'
+    found = true
+  }
+
+  // Убираем из адреса, чтобы ссылкой не поделились случайно.
+  if (found) {
+    window.history.replaceState(null, '', url.pathname + url.search + url.hash)
+  }
 }
 
 captureFromUrl()
 
-export function getPendingInvite(): string | null {
-  return memory ?? read()
+export const getPendingInvite = () => memory[INVITE_KEY] ?? read(INVITE_KEY)
+export const clearPendingInvite = () => forget(INVITE_KEY)
+
+/** Имя учителя из его общей ссылки. */
+export const getPendingJoin = () => memory[JOIN_KEY] ?? read(JOIN_KEY)
+export const clearPendingJoin = () => forget(JOIN_KEY)
+
+export function setPendingJoin(slug: string): void {
+  remember(JOIN_KEY, slug)
 }
 
-export function clearPendingInvite(): void {
-  memory = null
+/**
+ * Достаёт имя учителя из того, что вставил человек: ссылка сайта (/t/имя или ?join=имя),
+ * ссылка бота (start=w_имя), «w_имя» или само имя. Не получилось: null.
+ */
+export function parseJoinSlug(text: string): string | null {
+  const value = text.trim()
 
-  try {
-    sessionStorage.removeItem(KEY)
-  } catch {
-    // Ничего страшного.
-  }
+  if (!value) return null
+
+  const fromPath = /\/t\/([A-Za-z0-9-]+)/.exec(value)?.[1]
+  const fromParam = /[?&](?:join|start)=(?:w_)?([A-Za-z0-9-]+)/.exec(value)?.[1]
+  const candidate = (fromPath ?? fromParam ?? value.replace(/^w_/, '')).toLowerCase()
+
+  return /^[a-z0-9-]{3,32}$/.test(candidate) ? candidate : null
 }

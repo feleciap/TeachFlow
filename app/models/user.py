@@ -8,7 +8,9 @@ from app.database.base import Base
 
 
 class UserRole(StrEnum):
-    # Teacher: владелец установки, он один. Назначается только через OWNER_EMAIL / OWNER_TELEGRAM_ID в .env.
+    """Роль задаётся не у человека, а в его членстве в пространстве (см. Membership)."""
+
+    # Teacher: владелец пространства. Становится им тот, кто создал своё пространство.
     TEACHER = "teacher"
     # Assistant: помощник, попадает в команду только по приглашению учителя.
     ASSISTANT = "assistant"
@@ -41,12 +43,6 @@ class User(Base):
     )
 
     password_hash: Mapped[str | None] = mapped_column(String(255), nullable=True)
-
-    role: Mapped[str] = mapped_column(
-        String(20),
-        default=UserRole.PARENT.value,
-        server_default=UserRole.PARENT.value,
-    )
 
     username: Mapped[str | None] = mapped_column(String(100), nullable=True)
 

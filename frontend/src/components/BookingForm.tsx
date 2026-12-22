@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { useSubmit } from '../hooks/useSubmit'
+import { useI18n } from '../i18n/useI18n'
 import { studentName } from '../roles'
 import type { StudentBrief } from '../types'
 import { TextField } from './TextField'
@@ -14,6 +15,7 @@ interface BookingFormProps {
 }
 
 export function BookingForm({ label, actor, students, onBook, onCancel }: BookingFormProps) {
+  const { t } = useI18n()
   const { pending, error, run } = useSubmit()
   const [studentId, setStudentId] = useState(students.length === 1 ? String(students[0].id) : '')
   const [note, setNote] = useState('')
@@ -22,12 +24,10 @@ export function BookingForm({ label, actor, students, onBook, onCancel }: Bookin
     return (
       <div className="card stack">
         <p>
-          {actor === 'parent'
-            ? 'Чтобы записаться, сначала привяжите ребёнка на вкладке «Дети»: напишите запрос учителю.'
-            : 'Сначала добавьте ученика на вкладке «Ученики».'}
+          {actor === 'parent' ? t('booking.noStudentsParent') : t('booking.noStudentsStaff')}
         </p>
         <button className="button-quiet" type="button" onClick={onCancel}>
-          Закрыть
+          {t('common.close')}
         </button>
       </div>
     )
@@ -41,11 +41,11 @@ export function BookingForm({ label, actor, students, onBook, onCancel }: Bookin
 
   return (
     <form className="card stack" onSubmit={handleSubmit}>
-      <h3>Запись на {label}</h3>
+      <h3>{t('booking.title', { label })}</h3>
 
       <div className="field">
         <label className="field-label" htmlFor="booking-student">
-          Кто занимается
+          {t('booking.who')}
         </label>
         <select
           id="booking-student"
@@ -54,7 +54,7 @@ export function BookingForm({ label, actor, students, onBook, onCancel }: Bookin
           required
         >
           <option value="" disabled>
-            Выберите ученика
+            {t('booking.pick')}
           </option>
           {students.map((student) => (
             <option key={student.id} value={student.id}>
@@ -65,14 +65,14 @@ export function BookingForm({ label, actor, students, onBook, onCancel }: Bookin
       </div>
 
       <TextField
-        label="Комментарий (необязательно)"
+        label={t('booking.note')}
         value={note}
         onChange={setNote}
         maxLength={500}
       />
 
       {actor === 'parent' && (
-        <p className="hint">Запись станет действующей, когда учитель её подтвердит.</p>
+        <p className="hint">{t('booking.confirmHint')}</p>
       )}
 
       {error && (
@@ -82,10 +82,10 @@ export function BookingForm({ label, actor, students, onBook, onCancel }: Bookin
       )}
 
       <button className="button" type="submit" disabled={pending}>
-        {pending ? 'Записываем…' : 'Записать'}
+        {pending ? t('booking.submitting') : t('booking.submit')}
       </button>
       <button className="button-quiet" type="button" onClick={onCancel}>
-        Отмена
+        {t('common.cancel')}
       </button>
     </form>
   )

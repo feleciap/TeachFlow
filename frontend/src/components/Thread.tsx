@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { deleteMessage, getMessages, sendMessage } from '../api/learning'
-import { useAuth } from '../auth/useAuth'
+import { useWorkspace } from '../workspace/useWorkspace'
 import { formatUtcDateTime } from '../dates'
 import { useLoad } from '../hooks/useLoad'
 import { useSubmit } from '../hooks/useSubmit'
@@ -11,7 +11,7 @@ const REFRESH_MS = 20_000
 
 /** Переписка учителя и родителей по одному ученику. Все участники видят всю историю. */
 export function Thread({ studentId }: { studentId: number }) {
-  const { user } = useAuth()
+  const { isOwner } = useWorkspace()
   const messages = useLoad(() => getMessages(studentId), String(studentId))
   const send = useSubmit()
   const remove = useSubmit()
@@ -60,7 +60,7 @@ export function Thread({ studentId }: { studentId: number }) {
               <span>{formatUtcDateTime(message.created_at)}</span>
             </div>
             <p>{message.text}</p>
-            {(message.mine || user?.role === 'teacher') && (
+            {(message.mine || isOwner) && (
               <button
                 className="button-quiet"
                 type="button"

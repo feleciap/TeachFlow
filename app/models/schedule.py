@@ -1,6 +1,17 @@
 from datetime import date, datetime, time
 
-from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Index, String, Time, func, text
+from sqlalchemy import (
+    Boolean,
+    Date,
+    DateTime,
+    ForeignKey,
+    Index,
+    String,
+    Time,
+    UniqueConstraint,
+    func,
+    text,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database.base import Base
@@ -14,6 +25,11 @@ class ScheduleSlot(Base):
     __tablename__ = "schedule_slots"
 
     id: Mapped[int] = mapped_column(primary_key=True)
+
+    workspace_id: Mapped[int] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"),
+        index=True,
+    )
 
     weekday: Mapped[int] = mapped_column()
 
@@ -29,9 +45,46 @@ class ScheduleSlot(Base):
 class DayOff(Base):
     __tablename__ = "days_off"
 
+    workspace_id: Mapped[int] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+
     day: Mapped[date] = mapped_column(Date, primary_key=True)
 
     note: Mapped[str | None] = mapped_column(String(200), nullable=True)
+
+
+class Enrollment(Base):
+    """Постоянное время ученика: каждую неделю в этот день и час.
+    Привязано к дню недели и времени, а не к строке шаблона: шаблон при сохранении пересоздаётся."""
+
+    __tablename__ = "enrollments"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+
+    workspace_id: Mapped[int] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"),
+        index=True,
+    )
+
+    student_id: Mapped[int] = mapped_column(
+        ForeignKey("students.id", ondelete="CASCADE"),
+        index=True,
+    )
+
+    weekday: Mapped[int] = mapped_column()
+
+    start_time: Mapped[time] = mapped_column(Time)
+
+    # Последний день действия. None: пока учитель не открепит.
+    until: Mapped[date | None] = mapped_column(Date, nullable=True)
+
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+    __table_args__ = (
+        UniqueConstraint("student_id", "weekday", "start_time", name="uq_enrollments_student_slot"),
+    )
 
 
 class Lesson(Base):
@@ -42,7 +95,12 @@ class Lesson(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
 
-    start_at: Mapped[datetime] = mapped_column(DateTime, unique=True, index=True)
+    workspace_id: Mapped[int] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"),
+        index=True,
+    )
+
+    start_at: Mapped[datetime] = mapped_column(DateTime, index=True)
 
     end_at: Mapped[datetime] = mapped_column(DateTime)
 
@@ -56,6 +114,9 @@ class Lesson(Base):
     cancelled: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
 
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+    # В одном пространстве начало занятия уникально. Это основа защиты от двойной записи.
+    __table_args__ = (UniqueConstraint("workspace_id", "start_at", name="uq_lessons_workspace_start"),)
 
 
 class BookingStatus:
@@ -79,6 +140,11 @@ class Booking(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
 
+    workspace_id: Mapped[int] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"),
+        index=True,
+    )
+
     lesson_id: Mapped[int] = mapped_column(
         ForeignKey("lessons.id", ondelete="CASCADE"),
         index=True,
@@ -99,6 +165,12 @@ class Booking(Base):
 
     note: Mapped[str | None] = mapped_column(String(500), nullable=True)
 
+    # Цена занятия в рублях на момент записи. Учитель может поменять её для одной записи.
+    price: Mapped[int | None] = mapped_column(nullable=True)
+
+    # Отметка «оплачено» ставит учитель вручную.
+    paid: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
     # joined: ленивая загрузка в async недоступна.
@@ -107,6 +179,12 @@ class Booking(Base):
     student: Mapped[Student] = relationship(Student, lazy="joined")
 
     booked_by: Mapped[User | None] = relationship(User, lazy="joined")
+
+    # Запись создана автоматически из «постоянного времени» ученика.
+    enrollment_id: Mapped[int | None] = mapped_column(
+        ForeignKey("enrollments.id", ondelete="SET NULL"),
+        nullable=True,
+    )
 
     __table_args__ = (
         # Один ученик не может занять два места на одном занятии, даже при гонке запросов.
@@ -118,3 +196,28 @@ class Booking(Base):
             postgresql_where=text("status IN ('pending', 'confirmed', 'completed')"),
         ),
     )
+
+
+class Payment(Base):
+    """Деньги, которые ученик (родитель) отдал учителю. Учитель вносит вручную.
+    Оплаченными считаются самые ранние занятия, пока хватает суммы."""
+
+    __tablename__ = "payments"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+
+    workspace_id: Mapped[int] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"),
+        index=True,
+    )
+
+    student_id: Mapped[int] = mapped_column(
+        ForeignKey("students.id", ondelete="CASCADE"),
+        index=True,
+    )
+
+    amount: Mapped[int] = mapped_column()
+
+    note: Mapped[str | None] = mapped_column(String(200), nullable=True)
+
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())

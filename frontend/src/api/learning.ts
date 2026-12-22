@@ -1,4 +1,4 @@
-import type { HomeworkParent, HomeworkStaff, Message } from '../types'
+import type { HomeworkParent, HomeworkStaff, Message, StudentOverview } from '../types'
 import { api } from './client'
 
 // --- задания: сотрудники ---
@@ -25,6 +25,11 @@ export const setHomeworkDone = (id: number, studentId: number, done: boolean) =>
     method: 'PUT',
     body: { student_id: studentId, done },
   })
+
+// --- страница ученика ---
+
+export const getStudentOverview = (studentId: number) =>
+  api<StudentOverview>(`/students/${studentId}/overview`)
 
 // --- переписка по ученику ---
 

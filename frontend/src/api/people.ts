@@ -7,6 +7,7 @@ import type {
   Student,
   StudentBrief,
   TeamMember,
+  Workspace,
 } from '../types'
 import { api } from './client'
 
@@ -57,7 +58,7 @@ export const previewInvite = (token: string) =>
   api<InvitePreview>(`/invites/${encodeURIComponent(token)}`, { auth: false })
 
 export const acceptInvite = (token: string) =>
-  api<{ kind: 'assistant' | 'parent'; student: StudentBrief | null }>(
+  api<{ kind: 'assistant' | 'parent'; student: StudentBrief | null; workspace: Workspace }>(
     `/invites/${encodeURIComponent(token)}/accept`,
     { method: 'POST' },
   )

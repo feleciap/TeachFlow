@@ -27,10 +27,8 @@ class Settings(BaseSettings):
     # Через запятую. "*" подходит только для разработки.
     CORS_ORIGINS: str = "*"
 
-    # Владелец установки (учитель). Роль получает тот, кто войдёт с этой подтверждённой почтой
-    # или с этим Telegram-аккаунтом. Узнать свой Telegram id можно у бота @userinfobot.
-    OWNER_EMAIL: str = ""
-    OWNER_TELEGRAM_ID: int = 0
+    # Сколько дней длится пробный период нового учителя.
+    TRIAL_DAYS: int = 14
 
     # Имя бота без @: нужно для ссылок-приглашений вида https://t.me/<бот>?start=inv_...
     BOT_USERNAME: str = ""

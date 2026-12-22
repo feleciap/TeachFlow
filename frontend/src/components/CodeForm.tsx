@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { useSubmit } from '../hooks/useSubmit'
+import { useI18n } from '../i18n/useI18n'
 import { TextField } from './TextField'
 
 interface CodeFormProps {
@@ -17,6 +18,7 @@ const RESEND_SECONDS = 60
 
 /** Ввод кода из письма. */
 export function CodeForm({ email, submitLabel, onSubmit, onResend, onBack, children }: CodeFormProps) {
+  const { t } = useI18n()
   const { pending, error, run } = useSubmit()
   const resend = useSubmit()
   const [code, setCode] = useState('')
@@ -48,12 +50,11 @@ export function CodeForm({ email, submitLabel, onSubmit, onResend, onBack, child
   return (
     <form className="card stack" onSubmit={handleSubmit}>
       <p className="lead">
-        Мы отправили код на <strong>{email}</strong>. Он действует 15 минут. Если письма нет, проверьте
-        папку «Спам».
+        {t('code.sent', { email })}
       </p>
 
       <TextField
-        label="Код из письма"
+        label={t('code.label')}
         value={code}
         onChange={(value) => setCode(value.replace(/\D/g, '').slice(0, 6))}
         inputMode="numeric"
@@ -71,7 +72,7 @@ export function CodeForm({ email, submitLabel, onSubmit, onResend, onBack, child
       )}
 
       <button className="button" type="submit" disabled={pending || code.length < 4}>
-        {pending ? 'Проверяем…' : submitLabel}
+        {pending ? t('code.checking') : submitLabel}
       </button>
 
       {onResend && (
@@ -81,12 +82,12 @@ export function CodeForm({ email, submitLabel, onSubmit, onResend, onBack, child
           disabled={left > 0 || resend.pending}
           onClick={handleResend}
         >
-          {left > 0 ? `Отправить код ещё раз через ${left} с` : 'Отправить код ещё раз'}
+          {left > 0 ? t('code.resendIn', { n: left }) : t('code.resend')}
         </button>
       )}
 
       <button className="button-quiet" type="button" onClick={onBack}>
-        Изменить почту
+        {t('code.changeEmail')}
       </button>
     </form>
   )

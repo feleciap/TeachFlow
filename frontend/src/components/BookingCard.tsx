@@ -1,15 +1,7 @@
 import { timeOf } from '../dates'
 import { useSubmit } from '../hooks/useSubmit'
-import { studentName } from '../roles'
+import { bookingStatusLabel, studentName } from '../roles'
 import type { Booking, BookingStatus } from '../types'
-
-const STATUS_LABELS: Record<BookingStatus, string> = {
-  pending: 'Ждёт подтверждения',
-  confirmed: 'Подтверждено',
-  declined: 'Отклонено',
-  cancelled: 'Отменено',
-  completed: 'Проведено',
-}
 
 interface Action {
   label: string
@@ -63,7 +55,7 @@ export function BookingCard({ booking, actor, showTime = true, onStatus }: Booki
             ? `${timeOf(booking.start)}–${timeOf(booking.end)}, ${studentName(booking.student)}`
             : studentName(booking.student)}
         </strong>
-        <span className={`status status-${booking.status}`}>{STATUS_LABELS[booking.status]}</span>
+        <span className={`status status-${booking.status}`}>{bookingStatusLabel(booking.status)}</span>
       </div>
 
       {actor === 'staff' && booking.booked_by && (

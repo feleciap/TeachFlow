@@ -13,6 +13,7 @@ import { InviteBox } from '../components/InviteBox'
 import { Thread } from '../components/Thread'
 import { TextField } from '../components/TextField'
 import { useLoad } from '../hooks/useLoad'
+import { StudentPage } from './StudentPage'
 import { useSubmit } from '../hooks/useSubmit'
 import { studentName } from '../roles'
 import type { Invite, ParentRequest, Student } from '../types'
@@ -33,10 +34,15 @@ function guessStudent(request: ParentRequest, students: Student[]): string {
 export function StudentsScreen() {
   const students = useLoad(listStudents, 'students')
   const requests = useLoad(listParentRequests, 'requests')
+  const [openId, setOpenId] = useState<number | null>(null)
 
   function reloadAll() {
     students.reload()
     requests.reload()
+  }
+
+  if (openId !== null) {
+    return <StudentPage studentId={openId} onBack={() => setOpenId(null)} />
   }
 
   return (
@@ -45,7 +51,8 @@ export function StudentsScreen() {
         <span className="brand">TeachFlow</span>
         <h1>Ученики</h1>
         <p className="lead">
-          Вы заводите учеников, родители присылают запросы или приходят по ссылке-приглашению.
+          Нажмите на ученика: откроются его занятия, оплата, домашка и переписка. Родители приходят по вашей
+          ссылке и присылают запрос.
         </p>
       </header>
 
@@ -76,7 +83,12 @@ export function StudentsScreen() {
         {students.loading && <p className="hint">Загружаем…</p>}
         {students.data?.length === 0 && <p className="hint">Учеников пока нет. Добавьте первого выше.</p>}
         {students.data?.map((student) => (
-          <StudentCard key={student.id} student={student} onChanged={reloadAll} />
+          <StudentCard
+            key={student.id}
+            student={student}
+            onChanged={reloadAll}
+            onOpen={() => setOpenId(student.id)}
+          />
         ))}
       </section>
     </main>
@@ -194,7 +206,15 @@ function AddStudentForm({ onAdded }: { onAdded(): void }) {
   )
 }
 
-function StudentCard({ student, onChanged }: { student: Student; onChanged(): void }) {
+function StudentCard({
+  student,
+  onChanged,
+  onOpen,
+}: {
+  student: Student
+  onChanged(): void
+  onOpen(): void
+}) {
   const { pending, error, run } = useSubmit()
   const [invite, setInvite] = useState<Invite | null>(null)
   const [confirmArchive, setConfirmArchive] = useState(false)
@@ -202,7 +222,16 @@ function StudentCard({ student, onChanged }: { student: Student; onChanged(): vo
 
   return (
     <article className="card stack">
-      <h3>{studentName(student)}</h3>
+      <div className="row row-between">
+        <h3>
+          <button className="student-link" type="button" onClick={onOpen}>
+            {studentName(student)}
+          </button>
+        </h3>
+        <button className="button button-small" type="button" onClick={onOpen}>
+          Открыть
+        </button>
+      </div>
 
       {student.parents.length === 0 ? (
         <p className="hint">Родители пока не привязаны.</p>

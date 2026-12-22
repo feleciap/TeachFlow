@@ -21,17 +21,21 @@ async def start_handler(message: Message, command: CommandObject):
     url = settings.WEBAPP_URL
     text = "Добро пожаловать в TeachFlow!"
 
-    # Ссылка-приглашение: https://t.me/<бот>?start=inv_<токен>
+    # Ссылки учителя: приглашение https://t.me/<бот>?start=inv_<токен>
+    # и общая ссылка для родителей https://t.me/<бот>?start=w_<код>
     argument = command.args or ""
+    separator = "&" if "?" in url else "?"
 
-    if argument.startswith("inv_"):
-        token = argument[len("inv_"):]
+    # Токен и код состоят только из букв, цифр, «-» и «_».
+    def safe(value: str) -> bool:
+        return bool(value) and all(ch.isalnum() or ch in "-_" for ch in value)
 
-        # Токен состоит только из букв, цифр, «-» и «_».
-        if token and all(ch.isalnum() or ch in "-_" for ch in token):
-            separator = "&" if "?" in url else "?"
-            url = f"{url}{separator}invite={token}"
-            text = "Вас пригласили в TeachFlow. Нажмите кнопку, чтобы принять приглашение."
+    if argument.startswith("inv_") and safe(argument[len("inv_"):]):
+        url = f"{url}{separator}invite={argument[len('inv_'):]}"
+        text = "Вас пригласили в TeachFlow. Нажмите кнопку, чтобы принять приглашение."
+    elif argument.startswith("w_") and safe(argument[len("w_"):]):
+        url = f"{url}{separator}join={argument[len('w_'):]}"
+        text = "Вас пригласил учитель. Нажмите кнопку, чтобы записаться на занятия."
 
     keyboard = InlineKeyboardMarkup(
         inline_keyboard=[

@@ -12,24 +12,30 @@ from app.models.schedule import (
     Booking,
     BookingStatus,
     DayOff,
+    Enrollment,
     Lesson,
     ScheduleSlot,
 )
 from app.models.student import LinkStatus, ParentLink, Student
-from app.models.user import STAFF_ROLES, User
+from app.models.user import User
+from app.models.workspace import Workspace
 from app.schemas.people import StudentBrief
 from app.schemas.schedule import (
     AvailabilityRead,
     BookingCreate,
     BookingRead,
     DayAvailability,
+    EnrollmentCreate,
+    EnrollmentRead,
     LessonCreate,
     LessonPatch,
     LessonRead,
+    PaymentUpdate,
     PublicSlot,
     SlotItem,
 )
 from app.services.naming import display_name
+from app.services.payment_service import PaymentService
 from app.services.slots import (
     MAX_CAPACITY,
     LessonInfo,
@@ -45,14 +51,11 @@ from app.services.slots import (
 
 MAX_RANGE_DAYS = 93
 MAX_PENDING_PER_PARENT = 5
+ENROLLMENT_HORIZON_DAYS = 56
 
 
 def _error(code: int, detail: str) -> HTTPException:
     return HTTPException(status_code=code, detail=detail)
-
-
-def is_staff(user: User) -> bool:
-    return user.role in STAFF_ROLES
 
 
 def _day_start(day: date) -> datetime:
@@ -71,18 +74,25 @@ def to_booking_read(booking: Booking, for_staff: bool) -> BookingRead:
         student=StudentBrief(id=student.id, first_name=student.first_name, last_name=student.last_name),
         note=booking.note,
         booked_by=display_name(booking.booked_by) if for_staff and booking.booked_by else None,
+        price=booking.price,
+        paid=booking.paid,
     )
 
 
 class ScheduleService:
-    def __init__(self, session: AsyncSession):
+    """Расписание ОДНОГО пространства: ws входит в условия каждого запроса к базе."""
+
+    def __init__(self, session: AsyncSession, ws: int):
         self.session = session
+        self.ws = ws
 
     # --- чтение расписания ---
 
     async def get_slots(self) -> list[ScheduleSlot]:
         result = await self.session.execute(
-            select(ScheduleSlot).order_by(ScheduleSlot.weekday, ScheduleSlot.start_time)
+            select(ScheduleSlot)
+            .where(ScheduleSlot.workspace_id == self.ws)
+            .order_by(ScheduleSlot.weekday, ScheduleSlot.start_time)
         )
 
         return list(result.scalars())
@@ -95,7 +105,9 @@ class ScheduleService:
 
     async def list_days_off(self, first_day: date, last_day: date) -> list[DayOff]:
         result = await self.session.execute(
-            select(DayOff).where(DayOff.day >= first_day, DayOff.day <= last_day).order_by(DayOff.day)
+            select(DayOff)
+            .where(DayOff.workspace_id == self.ws, DayOff.day >= first_day, DayOff.day <= last_day)
+            .order_by(DayOff.day)
         )
 
         return list(result.scalars())
@@ -103,6 +115,7 @@ class ScheduleService:
     async def _lessons(self, first_day: date, last_day: date) -> list[Lesson]:
         result = await self.session.execute(
             select(Lesson).where(
+                Lesson.workspace_id == self.ws,
                 Lesson.start_at >= _day_start(first_day),
                 Lesson.start_at < _day_start(last_day + timedelta(days=1)),
             )
@@ -127,7 +140,11 @@ class ScheduleService:
 
         result = await self.session.execute(
             select(Booking.lesson_id, func.count())
-            .where(Booking.lesson_id.in_(lesson_ids), Booking.status.in_(BLOCKING_STATUSES))
+            .where(
+                Booking.workspace_id == self.ws,
+                Booking.lesson_id.in_(lesson_ids),
+                Booking.status.in_(BLOCKING_STATUSES),
+            )
             .group_by(Booking.lesson_id)
         )
 
@@ -140,6 +157,8 @@ class ScheduleService:
 
         if last_day < first_day:
             return AvailabilityRead(days=[])
+
+        await self.extend_enrollments()
 
         occurrences = await self.occurrences(first_day, last_day)
         taken = await self._taken([o.lesson_id for o in occurrences if o.lesson_id])
@@ -167,6 +186,8 @@ class ScheduleService:
         )
 
     async def staff_lessons(self, first_day: date, last_day: date) -> list[LessonRead]:
+        await self.extend_enrollments()
+
         occurrences = await self.occurrences(first_day, last_day)
         lesson_ids = [o.lesson_id for o in occurrences if o.lesson_id]
 
@@ -175,7 +196,11 @@ class ScheduleService:
         if lesson_ids:
             result = await self.session.execute(
                 select(Booking)
-                .where(Booking.lesson_id.in_(lesson_ids), Booking.status.in_(BLOCKING_STATUSES))
+                .where(
+                    Booking.workspace_id == self.ws,
+                    Booking.lesson_id.in_(lesson_ids),
+                    Booking.status.in_(BLOCKING_STATUSES),
+                )
                 .order_by(Booking.id)
             )
 
@@ -196,6 +221,228 @@ class ScheduleService:
             for o in occurrences
         ]
 
+    # --- постоянное время ученика ---
+
+    async def _enrollment_student(self, student_id: int) -> Student:
+        student = await self.session.get(Student, student_id)
+
+        if student is None or student.workspace_id != self.ws:
+            raise _error(status.HTTP_404_NOT_FOUND, "Student not found")
+
+        return student
+
+    async def list_enrollments(self, student_id: int) -> list[EnrollmentRead]:
+        await self._enrollment_student(student_id)
+
+        rows = (
+            await self.session.execute(
+                select(Enrollment)
+                .where(Enrollment.workspace_id == self.ws, Enrollment.student_id == student_id)
+                .order_by(Enrollment.weekday, Enrollment.start_time)
+            )
+        ).scalars()
+
+        ends = {(t.weekday, t.start): t.end for t in await self._templates()}
+
+        return [
+            EnrollmentRead(
+                id=row.id,
+                student_id=row.student_id,
+                weekday=row.weekday,
+                start=row.start_time.strftime("%H:%M"),
+                until=row.until,
+                end=(ends[(row.weekday, row.start_time)].strftime("%H:%M") if (row.weekday, row.start_time) in ends else None),
+            )
+            for row in rows
+        ]
+
+    async def create_enrollment(self, student_id: int, data: EnrollmentCreate) -> list[EnrollmentRead]:
+        student = await self._enrollment_student(student_id)
+
+        if student.archived:
+            raise _error(status.HTTP_404_NOT_FOUND, "Student not found")
+
+        start = data.start.replace(second=0, microsecond=0, tzinfo=None)
+
+        if data.until is not None and data.until < local_now(settings.LOCAL_UTC_OFFSET_MINUTES).date():
+            raise _error(status.HTTP_400_BAD_REQUEST, "Invalid period")
+
+        if not any(t.weekday == data.weekday and t.start == start for t in await self._templates()):
+            raise _error(status.HTTP_404_NOT_FOUND, "Lesson not found")
+
+        self.session.add(
+            Enrollment(
+                workspace_id=self.ws,
+                student_id=student_id,
+                weekday=data.weekday,
+                start_time=start,
+                until=data.until,
+            )
+        )
+
+        try:
+            await self.session.commit()
+        except IntegrityError:
+            await self.session.rollback()
+            raise _error(status.HTTP_409_CONFLICT, "Already fixed")
+
+        await self.extend_enrollments()
+
+        return await self.list_enrollments(student_id)
+
+    async def delete_enrollment(self, enrollment_id: int) -> None:
+        enrollment = await self.session.get(Enrollment, enrollment_id)
+
+        if enrollment is None or enrollment.workspace_id != self.ws:
+            raise _error(status.HTTP_404_NOT_FOUND, "Enrollment not found")
+
+        now = local_now(settings.LOCAL_UTC_OFFSET_MINUTES)
+
+        # Будущие неоплаченные занятия, созданные автоматически, снимаем. Прошедшие и оплаченные остаются.
+        future = select(Lesson.id).where(Lesson.workspace_id == self.ws, Lesson.start_at > now)
+
+        await self.session.execute(
+            update(Booking)
+            .where(
+                Booking.workspace_id == self.ws,
+                Booking.enrollment_id == enrollment.id,
+                Booking.status == BookingStatus.CONFIRMED,
+                Booking.paid.is_(False),
+                Booking.lesson_id.in_(future),
+            )
+            .values(status=BookingStatus.CANCELLED)
+        )
+
+        await self.session.delete(enrollment)
+        await self.session.commit()
+
+    async def extend_enrollments(self) -> None:
+        """Создать записи по постоянному времени на ближайшие недели.
+
+        Если запись на это занятие у ученика уже была (в том числе отменённая учителем), заново её не создаём.
+        Если занятие переполнено, отменено или пересекается с другим занятием ученика, пропускаем."""
+        enrollments = list(
+            (await self.session.execute(select(Enrollment).where(Enrollment.workspace_id == self.ws))).scalars()
+        )
+
+        if not enrollments:
+            return
+
+        # Один поток на пространство: два одновременных запроса не создадут дубли.
+        await self.session.execute(select(func.pg_advisory_xact_lock(self.ws)))
+
+        now = local_now(settings.LOCAL_UTC_OFFSET_MINUTES)
+        occurrences = await self.occurrences(now.date(), now.date() + timedelta(days=ENROLLMENT_HORIZON_DAYS))
+
+        student_ids = {e.student_id for e in enrollments}
+        active = {
+            sid
+            for sid in (
+                await self.session.execute(
+                    select(Student.id).where(
+                        Student.workspace_id == self.ws,
+                        Student.id.in_(student_ids),
+                        Student.archived.is_(False),
+                    )
+                )
+            ).scalars()
+        }
+
+        wanted = [
+            (e, o)
+            for e in enrollments
+            if e.student_id in active
+            for o in occurrences
+            if (e.until is None or o.start.date() <= e.until)
+            and not o.cancelled
+            and o.start > now
+            and o.start.weekday() == e.weekday
+            and o.start.time().replace(second=0, microsecond=0) == e.start_time
+        ]
+
+        if not wanted:
+            return
+
+        lesson_ids = [o.lesson_id for _, o in wanted if o.lesson_id]
+        seen: set[tuple[int, int]] = set()
+
+        if lesson_ids:
+            seen = {
+                (lesson_id, student_id)
+                for lesson_id, student_id in (
+                    await self.session.execute(
+                        select(Booking.lesson_id, Booking.student_id).where(
+                            Booking.workspace_id == self.ws,
+                            Booking.lesson_id.in_(lesson_ids),
+                            Booking.student_id.in_(student_ids),
+                        )
+                    )
+                ).all()
+            }
+
+        todo = [(e, o) for e, o in wanted if not (o.lesson_id and (o.lesson_id, e.student_id) in seen)]
+
+        if not todo:
+            return
+
+        workspace = await self.session.get(Workspace, self.ws)
+        price = workspace.lesson_price if workspace else None
+        created = False
+
+        for enrollment, occurrence in todo:
+            lesson = await self._materialize(occurrence)
+
+            if lesson.cancelled:
+                continue
+
+            already = await self.session.scalar(
+                select(func.count())
+                .select_from(Booking)
+                .where(Booking.lesson_id == lesson.id, Booking.student_id == enrollment.student_id)
+            )
+
+            if already or await self._count_blocking(lesson.id) >= lesson.capacity:
+                continue
+
+            clash = await self.session.scalar(
+                select(func.count())
+                .select_from(Booking)
+                .join(Lesson, Booking.lesson_id == Lesson.id)
+                .where(
+                    Booking.workspace_id == self.ws,
+                    Booking.student_id == enrollment.student_id,
+                    Booking.status.in_(BLOCKING_STATUSES),
+                    Lesson.start_at < lesson.end_at,
+                    Lesson.end_at > lesson.start_at,
+                )
+            )
+
+            if clash:
+                continue
+
+            self.session.add(
+                Booking(
+                    workspace_id=self.ws,
+                    lesson_id=lesson.id,
+                    student_id=enrollment.student_id,
+                    booked_by_id=None,
+                    status=BookingStatus.CONFIRMED,
+                    price=price,
+                    enrollment_id=enrollment.id,
+                )
+            )
+            # Следующий проход видит эту запись при проверке пересечений.
+            await self.session.flush()
+            created = True
+
+        try:
+            await self.session.commit()
+        except IntegrityError:
+            await self.session.rollback()
+        else:
+            if not created:
+                await self.session.rollback()
+
     # --- шаблон недели ---
 
     async def replace_slots(self, items: list[SlotItem]) -> list[ScheduleSlot]:
@@ -209,11 +456,12 @@ class ScheduleService:
         if problem:
             raise _error(status.HTTP_400_BAD_REQUEST, problem)
 
-        await self.session.execute(delete(ScheduleSlot))
+        await self.session.execute(delete(ScheduleSlot).where(ScheduleSlot.workspace_id == self.ws))
 
         for item in items:
             self.session.add(
                 ScheduleSlot(
+                    workspace_id=self.ws,
                     weekday=item.weekday,
                     start_time=item.start,
                     end_time=item.end,
@@ -234,6 +482,7 @@ class ScheduleService:
             .select_from(Booking)
             .join(Lesson, Booking.lesson_id == Lesson.id)
             .where(
+                Booking.workspace_id == self.ws,
                 Lesson.start_at >= _day_start(day),
                 Lesson.start_at < _day_start(day + timedelta(days=1)),
                 Booking.status.in_(BLOCKING_STATUSES),
@@ -243,10 +492,10 @@ class ScheduleService:
         if booked:
             raise _error(status.HTTP_409_CONFLICT, "Day has bookings")
 
-        row = await self.session.get(DayOff, day)
+        row = await self.session.get(DayOff, (self.ws, day))
 
         if row is None:
-            row = DayOff(day=day, note=note)
+            row = DayOff(workspace_id=self.ws, day=day, note=note)
             self.session.add(row)
         else:
             row.note = note
@@ -256,7 +505,7 @@ class ScheduleService:
         return row
 
     async def remove_day_off(self, day: date) -> None:
-        await self.session.execute(delete(DayOff).where(DayOff.day == day))
+        await self.session.execute(delete(DayOff).where(DayOff.workspace_id == self.ws, DayOff.day == day))
         await self.session.commit()
 
     # --- занятия ---
@@ -273,18 +522,19 @@ class ScheduleService:
         await self.session.execute(
             pg_insert(Lesson)
             .values(
+                workspace_id=self.ws,
                 start_at=occurrence.start,
                 end_at=occurrence.end,
                 capacity=occurrence.capacity,
                 title=occurrence.title,
                 source=occurrence.source,
             )
-            .on_conflict_do_nothing(index_elements=[Lesson.start_at])
+            .on_conflict_do_nothing(index_elements=[Lesson.workspace_id, Lesson.start_at])
         )
 
         result = await self.session.execute(
             select(Lesson)
-            .where(Lesson.start_at == occurrence.start)
+            .where(Lesson.workspace_id == self.ws, Lesson.start_at == occurrence.start)
             .with_for_update()
             .execution_options(populate_existing=True)
         )
@@ -310,7 +560,11 @@ class ScheduleService:
             await self.session.scalar(
                 select(func.count())
                 .select_from(Booking)
-                .where(Booking.lesson_id == lesson_id, Booking.status.in_(BLOCKING_STATUSES))
+                .where(
+                    Booking.workspace_id == self.ws,
+                    Booking.lesson_id == lesson_id,
+                    Booking.status.in_(BLOCKING_STATUSES),
+                )
             )
             or 0
         )
@@ -324,7 +578,7 @@ class ScheduleService:
 
         day = data.start.date()
 
-        if await self.session.get(DayOff, day):
+        if await self.session.get(DayOff, (self.ws, day)):
             raise _error(status.HTTP_409_CONFLICT, "Day off")
 
         for other in await self.occurrences(day, day):
@@ -333,6 +587,7 @@ class ScheduleService:
 
         self.session.add(
             Lesson(
+                workspace_id=self.ws,
                 start_at=data.start,
                 end_at=data.end,
                 capacity=data.capacity,
@@ -379,7 +634,11 @@ class ScheduleService:
             # Отмена занятия освобождает все записи на него.
             await self.session.execute(
                 update(Booking)
-                .where(Booking.lesson_id == lesson.id, Booking.status.in_(BLOCKING_STATUSES))
+                .where(
+                    Booking.workspace_id == self.ws,
+                    Booking.lesson_id == lesson.id,
+                    Booking.status.in_(BLOCKING_STATUSES),
+                )
                 .values(status=BookingStatus.CANCELLED)
             )
         elif data.cancelled is False:
@@ -394,6 +653,7 @@ class ScheduleService:
     async def _linked_student_ids(self, parent: User) -> set[int]:
         result = await self.session.execute(
             select(ParentLink.student_id).where(
+                ParentLink.workspace_id == self.ws,
                 ParentLink.parent_id == parent.id,
                 ParentLink.status == LinkStatus.APPROVED.value,
                 ParentLink.student_id.is_not(None),
@@ -404,23 +664,32 @@ class ScheduleService:
 
     async def _load_booking(self, booking_id: int) -> Booking | None:
         result = await self.session.execute(
-            select(Booking).where(Booking.id == booking_id).execution_options(populate_existing=True)
+            select(Booking)
+            .where(Booking.id == booking_id, Booking.workspace_id == self.ws)
+            .execution_options(populate_existing=True)
         )
 
         return result.scalar_one_or_none()
 
-    async def list_bookings(self, user: User, first_day: date, last_day: date) -> list[BookingRead]:
+    async def list_bookings(
+        self,
+        user: User,
+        staff: bool,
+        first_day: date,
+        last_day: date,
+    ) -> list[BookingRead]:
+        await self.extend_enrollments()
+
         stmt = (
             select(Booking)
             .join(Lesson, Booking.lesson_id == Lesson.id)
             .where(
+                Booking.workspace_id == self.ws,
                 Lesson.start_at >= _day_start(first_day),
                 Lesson.start_at < _day_start(last_day + timedelta(days=1)),
             )
             .order_by(Lesson.start_at, Booking.id)
         )
-
-        staff = is_staff(user)
 
         if not staff:
             linked = await self._linked_student_ids(user)
@@ -434,9 +703,8 @@ class ScheduleService:
 
         return [to_booking_read(booking, staff) for booking in result.scalars().unique()]
 
-    async def create_booking(self, user: User, data: BookingCreate) -> BookingRead:
+    async def create_booking(self, user: User, staff: bool, data: BookingCreate) -> BookingRead:
         now = local_now(settings.LOCAL_UTC_OFFSET_MINUTES)
-        staff = is_staff(user)
 
         if data.start <= now:
             raise _error(status.HTTP_400_BAD_REQUEST, "Lesson already started")
@@ -446,7 +714,7 @@ class ScheduleService:
 
         student = await self.session.get(Student, data.student_id)
 
-        if student is None or student.archived:
+        if student is None or student.archived or student.workspace_id != self.ws:
             raise _error(status.HTTP_404_NOT_FOUND, "Student not found")
 
         if not staff:
@@ -457,6 +725,7 @@ class ScheduleService:
                 select(func.count())
                 .select_from(Booking)
                 .where(
+                    Booking.workspace_id == self.ws,
                     Booking.booked_by_id == user.id,
                     Booking.status == BookingStatus.PENDING,
                 )
@@ -486,6 +755,7 @@ class ScheduleService:
             .select_from(Booking)
             .join(Lesson, Booking.lesson_id == Lesson.id)
             .where(
+                Booking.workspace_id == self.ws,
                 Booking.student_id == student.id,
                 Booking.status.in_(BLOCKING_STATUSES),
                 Lesson.start_at < lesson.end_at,
@@ -496,13 +766,17 @@ class ScheduleService:
         if clash:
             raise _error(status.HTTP_409_CONFLICT, "Student already has a lesson at this time")
 
+        workspace = await self.session.get(Workspace, self.ws)
+
         booking = Booking(
+            workspace_id=self.ws,
             lesson_id=lesson.id,
             student_id=student.id,
             booked_by_id=user.id,
             # Записи сотрудника подтверждены сразу, записи родителя ждут подтверждения.
             status=BookingStatus.CONFIRMED if staff else BookingStatus.PENDING,
             note=data.note,
+            price=workspace.lesson_price if workspace else None,
         )
 
         self.session.add(booking)
@@ -517,9 +791,32 @@ class ScheduleService:
 
         return to_booking_read(loaded, staff)
 
-    async def change_status(self, user: User, booking_id: int, new_status: str) -> BookingRead:
+    async def update_payment(self, booking_id: int, data: PaymentUpdate) -> BookingRead:
+        """Цена и отметка «оплачено»: только сотрудники (проверяет роутер)."""
         booking = await self._load_booking(booking_id)
-        staff = is_staff(user)
+
+        if booking is None:
+            raise _error(status.HTTP_404_NOT_FOUND, "Booking not found")
+
+        if data.price is not None:
+            booking.price = data.price
+
+        await self.session.flush()
+        await PaymentService(self.session, self.ws).reallocate(booking.student_id)
+        await self.session.commit()
+
+        loaded = await self._load_booking(booking_id)
+
+        return to_booking_read(loaded, True)
+
+    async def change_status(
+        self,
+        user: User,
+        staff: bool,
+        booking_id: int,
+        new_status: str,
+    ) -> BookingRead:
+        booking = await self._load_booking(booking_id)
 
         if booking is None or (
             not staff and booking.student_id not in await self._linked_student_ids(user)
@@ -538,6 +835,8 @@ class ScheduleService:
             raise _error(status.HTTP_409_CONFLICT, "Status change not allowed")
 
         booking.status = new_status
+        await self.session.flush()
+        await PaymentService(self.session, self.ws).reallocate(booking.student_id)
         await self.session.commit()
 
         loaded = await self._load_booking(booking_id)

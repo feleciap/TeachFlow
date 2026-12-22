@@ -1,42 +1,33 @@
 import { useState } from 'react'
-import { useAuth } from '../auth/useAuth'
-import { isStaff } from '../roles'
-import { ChildrenScreen } from './ChildrenScreen'
+import { useI18n } from '../i18n/useI18n'
+import { useWorkspace } from '../workspace/useWorkspace'
 import { HomeScreen } from './HomeScreen'
-import { HomeworkScreen } from './HomeworkScreen'
+import { ParentHome } from './ParentHome'
 import { ScheduleScreen } from './ScheduleScreen'
 import { SlotsScreen } from './SlotsScreen'
 import { StudentsScreen } from './StudentsScreen'
 
-type Tab = 'schedule' | 'homework' | 'children' | 'students' | 'slots' | 'profile'
-
-const TAB_LABELS: Record<Tab, string> = {
-  schedule: 'Расписание',
-  homework: 'Задания',
-  children: 'Дети',
-  students: 'Ученики',
-  slots: 'Время',
-  profile: 'Профиль',
-}
+type Tab = 'home' | 'schedule' | 'students' | 'slots' | 'profile'
 
 export function AppShell() {
-  const { user } = useAuth()
-  const [tab, setTab] = useState<Tab>('schedule')
+  const { current, isStaff } = useWorkspace()
+  const { t } = useI18n()
+  const [tab, setTab] = useState<Tab>(isStaff ? 'schedule' : 'home')
 
-  const tabs: Tab[] = isStaff(user)
+  const tabs: Tab[] = isStaff
     ? ['schedule', 'students', 'slots', 'profile']
-    : ['schedule', 'homework', 'children', 'profile']
+    : ['home', 'profile']
 
   return (
-    <div className="app">
+    // key: при смене учителя все экраны создаются заново и не показывают чужие данные.
+    <div className="app" key={current?.id}>
       {tab === 'schedule' && <ScheduleScreen />}
-      {tab === 'homework' && <HomeworkScreen />}
-      {tab === 'children' && <ChildrenScreen />}
+      {tab === 'home' && <ParentHome />}
       {tab === 'students' && <StudentsScreen />}
       {tab === 'slots' && <SlotsScreen />}
       {tab === 'profile' && <HomeScreen />}
 
-      <nav className="tabbar" aria-label="Разделы">
+      <nav className="tabbar" aria-label={t('tab.nav')}>
         {tabs.map((id) => (
           <button
             key={id}
@@ -45,7 +36,7 @@ export function AppShell() {
             aria-current={tab === id ? 'page' : undefined}
             onClick={() => setTab(id)}
           >
-            {TAB_LABELS[id]}
+            {t(`tab.${id}`)}
           </button>
         ))}
       </nav>

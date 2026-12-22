@@ -1,18 +1,85 @@
 import { useState } from 'react'
 import { useAuth } from '../auth/useAuth'
-import { getPendingInvite } from '../invite'
+import { TextField } from '../components/TextField'
+import { TopBar } from '../components/TopBar'
+import { useI18n } from '../i18n/useI18n'
+import { getPendingInvite, getPendingJoin, parseJoinSlug, setPendingJoin } from '../invite'
 import { LoginScreen } from './LoginScreen'
-import { ScheduleScreen } from './ScheduleScreen'
+import { ParentHome } from './ParentHome'
 
 /** Что видит человек без входа: расписание. Вход и запись по кнопке. */
 export function GuestApp() {
   const { telegramError } = useAuth()
+  const { t } = useI18n()
   // Если вход не удался или человек пришёл по приглашению, сразу показываем вход.
   const [view, setView] = useState<'schedule' | 'login'>(telegramError || getPendingInvite() ? 'login' : 'schedule')
 
+  const [pasted, setPasted] = useState('')
+  const [slug, setSlug] = useState(getPendingJoin)
+
+  const login = () => setView('login')
+
   if (view === 'login') {
-    return <LoginScreen onBack={() => setView('schedule')} />
+    return (
+      <>
+        <TopBar />
+        <LoginScreen onBack={() => setView('schedule')} />
+      </>
+    )
   }
 
-  return <ScheduleScreen onLogin={() => setView('login')} />
+  // Без ссылки учителя показывать нечего: расписание у каждого учителя своё.
+  if (!slug) {
+    const parsed = parseJoinSlug(pasted)
+
+    return (
+      <>
+        <TopBar onSignIn={login} />
+        <main className="screen">
+          <header className="stack">
+            <h1>{t('guest.title')}</h1>
+          </header>
+
+          <section className="card stack">
+            <h2>{t('guest.parentTitle')}</h2>
+            <p className="hint">{t('guest.parentHint')}</p>
+            <TextField
+              label={t('guest.linkLabel')}
+              value={pasted}
+              onChange={setPasted}
+              placeholder={t('guest.linkPlaceholder')}
+            />
+            <button
+              className="button"
+              type="button"
+              disabled={parsed === null}
+              onClick={() => {
+                if (parsed) {
+                  setPendingJoin(parsed)
+                  setSlug(parsed)
+                }
+              }}
+            >
+              {t('guest.openPage')}
+            </button>
+          </section>
+
+          <section className="card stack">
+            <h2>{t('guest.teacherTitle')}</h2>
+            <p className="hint">{t('guest.teacherHint')}</p>
+            <button className="button" type="button" onClick={login}>
+              {t('guest.teacherButton')}
+            </button>
+          </section>
+        </main>
+      </>
+    )
+  }
+
+  return (
+    <>
+      <TopBar onSignIn={login} />
+      <ParentHome slug={slug} onLogin={login} />
+    </>
+  )
 }

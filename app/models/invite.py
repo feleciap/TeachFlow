@@ -19,6 +19,11 @@ class Invite(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
 
+    workspace_id: Mapped[int] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"),
+        index=True,
+    )
+
     token: Mapped[str] = mapped_column(String(64), unique=True, index=True)
 
     kind: Mapped[str] = mapped_column(String(20))

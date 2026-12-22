@@ -2,8 +2,6 @@ from typing import Annotated
 
 from pydantic import BaseModel, Field
 
-from app.models.user import UserRole
-
 
 class UserCreate(BaseModel):
     telegram_id: int
@@ -19,7 +17,6 @@ class UserRead(BaseModel):
     username: str | None
     first_name: str | None
     last_name: str | None
-    role: UserRole
 
     model_config = {"from_attributes": True}
 

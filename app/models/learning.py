@@ -16,6 +16,11 @@ class Homework(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
 
+    workspace_id: Mapped[int] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"),
+        index=True,
+    )
+
     lesson_id: Mapped[int] = mapped_column(
         ForeignKey("lessons.id", ondelete="CASCADE"),
         index=True,
@@ -72,6 +77,11 @@ class StudentMessage(Base):
     __tablename__ = "student_messages"
 
     id: Mapped[int] = mapped_column(primary_key=True)
+
+    workspace_id: Mapped[int] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"),
+        index=True,
+    )
 
     student_id: Mapped[int] = mapped_column(
         ForeignKey("students.id", ondelete="CASCADE"),

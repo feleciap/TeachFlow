@@ -9,7 +9,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import settings
 from app.models.invite import Invite, InviteKind
 from app.models.student import LinkStatus, ParentLink, Student
-from app.models.user import User, UserRole
+from app.models.user import STAFF_ROLES, User, UserRole
+from app.models.workspace import Membership
 from app.schemas.people import (
     InviteRead,
     ParentBrief,
@@ -63,21 +64,28 @@ def _to_invite_read(invite: Invite) -> InviteRead:
 
 
 class PeopleService:
-    def __init__(self, session: AsyncSession):
+    """Ученики, запросы родителей и команда ОДНОГО пространства: ws всегда в условиях запроса."""
+
+    def __init__(self, session: AsyncSession, ws: int):
         self.session = session
+        self.ws = ws
 
     # --- ученики ---
 
     async def _student(self, student_id: int) -> Student:
         student = await self.session.get(Student, student_id)
 
-        if student is None:
+        # Ученик из чужого пространства выглядит как несуществующий.
+        if student is None or student.workspace_id != self.ws:
             raise _error(status.HTTP_404_NOT_FOUND, "Student not found")
 
         return student
 
     async def _approved_links(self, student_ids: list[int] | None = None) -> list[ParentLink]:
-        stmt = select(ParentLink).where(ParentLink.status == LinkStatus.APPROVED.value)
+        stmt = select(ParentLink).where(
+            ParentLink.workspace_id == self.ws,
+            ParentLink.status == LinkStatus.APPROVED.value,
+        )
 
         if student_ids is not None:
             stmt = stmt.where(ParentLink.student_id.in_(student_ids))
@@ -85,7 +93,11 @@ class PeopleService:
         return list((await self.session.execute(stmt)).scalars().unique())
 
     async def list_students(self, include_archived: bool) -> list[StudentRead]:
-        stmt = select(Student).order_by(Student.first_name, Student.last_name)
+        stmt = (
+            select(Student)
+            .where(Student.workspace_id == self.ws)
+            .order_by(Student.first_name, Student.last_name)
+        )
 
         if not include_archived:
             stmt = stmt.where(Student.archived.is_(False))
@@ -118,7 +130,7 @@ class PeopleService:
         return self._to_read(student, [_parent_brief(link) for link in links])
 
     async def create_student(self, data: StudentCreate) -> StudentRead:
-        student = Student(**data.model_dump())
+        student = Student(workspace_id=self.ws, **data.model_dump())
 
         self.session.add(student)
         await self.session.commit()
@@ -145,7 +157,7 @@ class PeopleService:
     async def unlink_parent(self, student_id: int, link_id: int) -> None:
         link = await self.session.get(ParentLink, link_id)
 
-        if link is None or link.student_id != student_id:
+        if link is None or link.workspace_id != self.ws or link.student_id != student_id:
             raise _error(status.HTTP_404_NOT_FOUND, "Link not found")
 
         await self.session.delete(link)
@@ -161,6 +173,7 @@ class PeopleService:
         max_uses: int,
     ) -> InviteRead:
         invite = Invite(
+            workspace_id=self.ws,
             token=secrets.token_urlsafe(16),
             kind=kind,
             student_id=student_id,
@@ -182,78 +195,12 @@ class PeopleService:
 
         return await self._create_invite(InviteKind.PARENT.value, staff.id, student_id, 20)
 
-    async def _valid_invite(self, token: str, lock: bool) -> Invite:
-        stmt = select(Invite).where(Invite.token == token)
-
-        if lock:
-            stmt = stmt.with_for_update()
-
-        invite = (await self.session.execute(stmt)).scalar_one_or_none()
-
-        if invite is None or invite.expires_at < utc_now() or invite.uses >= invite.max_uses:
-            raise _error(status.HTTP_404_NOT_FOUND, "Invite not found or expired")
-
-        return invite
-
-    async def preview_invite(self, token: str) -> tuple[str, str | None]:
-        invite = await self._valid_invite(token, lock=False)
-
-        student_name = None
-
-        if invite.student_id:
-            student = await self.session.get(Student, invite.student_id)
-            # Только имя, без фамилии: ссылка может попасть не в те руки.
-            student_name = student.first_name if student else None
-
-        return invite.kind, student_name
-
-    async def accept_invite(self, user: User, token: str) -> tuple[str, StudentBrief | None]:
-        invite = await self._valid_invite(token, lock=True)
-
-        if invite.kind == InviteKind.ASSISTANT.value:
-            if user.role == UserRole.PARENT.value:
-                user.role = UserRole.ASSISTANT.value
-
-            invite.uses += 1
-            await self.session.commit()
-
-            return invite.kind, None
-
-        if user.role != UserRole.PARENT.value:
-            raise _error(status.HTTP_403_FORBIDDEN, "Only parents can use this invite")
-
-        student = await self._student(invite.student_id)
-
-        existing = (
-            await self.session.execute(
-                select(ParentLink).where(
-                    ParentLink.parent_id == user.id,
-                    ParentLink.student_id == student.id,
-                )
-            )
-        ).scalar_one_or_none()
-
-        if existing is None:
-            self.session.add(
-                ParentLink(
-                    parent_id=user.id,
-                    student_id=student.id,
-                    status=LinkStatus.APPROVED.value,
-                )
-            )
-        else:
-            existing.status = LinkStatus.APPROVED.value
-
-        invite.uses += 1
-        await self.session.commit()
-
-        return invite.kind, student_brief(student)
-
     # --- запросы родителей ---
 
     async def create_request(self, parent: User, child_name: str) -> ParentLink:
         open_count = await self.session.scalar(
             select(func.count()).select_from(ParentLink).where(
+                ParentLink.workspace_id == self.ws,
                 ParentLink.parent_id == parent.id,
                 ParentLink.status == LinkStatus.PENDING.value,
             )
@@ -263,6 +210,7 @@ class PeopleService:
             raise _error(status.HTTP_429_TOO_MANY_REQUESTS, "Too many open requests")
 
         link = ParentLink(
+            workspace_id=self.ws,
             parent_id=parent.id,
             requested_name=child_name.strip(),
             status=LinkStatus.PENDING.value,
@@ -278,7 +226,7 @@ class PeopleService:
             (
                 await self.session.execute(
                     select(ParentLink)
-                    .where(ParentLink.parent_id == parent.id)
+                    .where(ParentLink.workspace_id == self.ws, ParentLink.parent_id == parent.id)
                     .order_by(ParentLink.id)
                 )
             )
@@ -304,6 +252,7 @@ class PeopleService:
 
         if (
             link is None
+            or link.workspace_id != self.ws
             or link.parent_id != parent.id
             or link.status == LinkStatus.APPROVED.value
         ):
@@ -317,6 +266,7 @@ class PeopleService:
             await self.session.execute(
                 select(ParentLink)
                 .where(
+                    ParentLink.workspace_id == self.ws,
                     ParentLink.status == LinkStatus.PENDING.value,
                     ParentLink.student_id.is_(None),
                 )
@@ -337,7 +287,12 @@ class PeopleService:
     async def _open_request(self, link_id: int) -> ParentLink:
         link = await self.session.get(ParentLink, link_id)
 
-        if link is None or link.status != LinkStatus.PENDING.value or link.student_id is not None:
+        if (
+            link is None
+            or link.workspace_id != self.ws
+            or link.status != LinkStatus.PENDING.value
+            or link.student_id is not None
+        ):
             raise _error(status.HTTP_404_NOT_FOUND, "Request not found")
 
         return link
@@ -351,7 +306,7 @@ class PeopleService:
             if not first_name:
                 raise _error(status.HTTP_400_BAD_REQUEST, "Request has no name")
 
-            student = Student(first_name=first_name, last_name=last_name)
+            student = Student(workspace_id=self.ws, first_name=first_name, last_name=last_name)
             self.session.add(student)
             await self.session.flush()
         else:
@@ -390,22 +345,35 @@ class PeopleService:
 
     # --- команда ---
 
-    async def team(self, users: list[User]) -> list[TeamMember]:
+    async def team(self) -> list[TeamMember]:
+        result = await self.session.execute(
+            select(Membership)
+            .where(Membership.workspace_id == self.ws, Membership.role.in_(STAFF_ROLES))
+            .order_by(Membership.id)
+        )
+
         return [
             TeamMember(
-                id=user.id,
-                name=display_name(user),
-                contact=contact_of(user),
-                role=UserRole(user.role),
+                id=membership.user.id,
+                name=display_name(membership.user),
+                contact=contact_of(membership.user),
+                role=UserRole(membership.role),
             )
-            for user in users
+            for membership in result.scalars().unique()
         ]
 
     async def remove_assistant(self, user_id: int) -> None:
-        user = await self.session.get(User, user_id)
+        result = await self.session.execute(
+            select(Membership).where(
+                Membership.workspace_id == self.ws,
+                Membership.user_id == user_id,
+                Membership.role == UserRole.ASSISTANT.value,
+            )
+        )
+        membership = result.scalar_one_or_none()
 
-        if user is None or user.role != UserRole.ASSISTANT.value:
+        if membership is None:
             raise _error(status.HTTP_404_NOT_FOUND, "Assistant not found")
 
-        user.role = UserRole.PARENT.value
+        await self.session.delete(membership)
         await self.session.commit()

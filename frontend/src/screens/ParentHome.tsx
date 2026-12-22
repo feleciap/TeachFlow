@@ -1,0 +1,82 @@
+import { useState } from 'react'
+import { BackBar, BigButtons, type BigButton } from '../components/BigButtons'
+import { Storefront } from '../components/Storefront'
+import { useAuth } from '../auth/useAuth'
+import { useI18n } from '../i18n/useI18n'
+import { useOptionalWorkspace } from '../workspace/useWorkspace'
+import { ChildrenScreen } from './ChildrenScreen'
+import { CommentsScreen } from './CommentsScreen'
+import { HomeworkScreen } from './HomeworkScreen'
+import { ReviewsScreen } from './ReviewsScreen'
+import { ScheduleScreen } from './ScheduleScreen'
+
+type View = 'schedule' | 'homework' | 'comments' | 'reviews' | 'children'
+
+/** Главная страница учителя для родителя и для гостя: сначала рассказ об учителе, ниже большие кнопки.
+ * slug: учитель из ссылки (гость). Вошедший родитель берёт учителя из выбранного пространства. */
+export function ParentHome({ slug, onLogin }: { slug?: string; onLogin?: () => void }) {
+  const { user } = useAuth()
+  const workspace = useOptionalWorkspace()
+  const { t } = useI18n()
+  const [view, setView] = useState<View | null>(null)
+  const [needLogin, setNeedLogin] = useState(false)
+
+  const signedIn = user !== null
+  const teacherSlug = workspace?.current?.slug ?? slug ?? ''
+
+  const buttons: BigButton[] = [
+    { id: 'schedule', icon: '📅', title: t('hub.schedule'), hint: t('hub.scheduleHint') },
+    { id: 'homework', icon: '📚', title: t('hub.homework'), hint: t('hub.homeworkHint') },
+    { id: 'comments', icon: '💬', title: t('hub.comments'), hint: t('hub.commentsHint') },
+    { id: 'reviews', icon: '⭐', title: t('hub.reviews'), hint: t('hub.reviewsHint') },
+  ]
+
+  function pick(id: string) {
+    // Домашка и комментарии личные: гостя просим войти.
+    if (!signedIn && (id === 'homework' || id === 'comments')) {
+      setNeedLogin(true)
+      return
+    }
+
+    setNeedLogin(false)
+    setView(id as View)
+  }
+
+  if (view) {
+    return (
+      <>
+        <BackBar label={t('hub.back')} onBack={() => setView(null)} />
+        {view === 'schedule' && (
+          <ScheduleScreen slug={slug} onLogin={onLogin} storefront={false} />
+        )}
+        {view === 'homework' && <HomeworkScreen />}
+        {view === 'comments' && <CommentsScreen />}
+        {view === 'reviews' && <ReviewsScreen />}
+        {view === 'children' && <ChildrenScreen />}
+      </>
+    )
+  }
+
+  return (
+    <main className="screen">
+      {teacherSlug && <Storefront slug={teacherSlug} />}
+
+      <BigButtons items={buttons} onPick={pick} />
+
+      {needLogin && (
+        <section className="card stack">
+          <p>{t('hub.needLogin')}</p>
+          <button className="button" type="button" onClick={onLogin}>
+            {t('common.signIn')}
+          </button>
+        </section>
+      )}
+
+      {signedIn && (
+        <button className="button-quiet" type="button" onClick={() => setView('children')}>
+          {t('hub.children')}
+        </button>
+      )}
+    </main>
+  )
+}

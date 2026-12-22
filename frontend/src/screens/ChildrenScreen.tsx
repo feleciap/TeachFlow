@@ -3,6 +3,7 @@ import { cancelRequest, getMyStudents, requestLink } from '../api/people'
 import { TextField } from '../components/TextField'
 import { Thread } from '../components/Thread'
 import { useLoad } from '../hooks/useLoad'
+import { StudentPage } from './StudentPage'
 import { useSubmit } from '../hooks/useSubmit'
 import { studentName } from '../roles'
 
@@ -11,6 +12,7 @@ export function ChildrenScreen() {
   const mine = useLoad(getMyStudents, 'mine')
   const [name, setName] = useState('')
   const [openChat, setOpenChat] = useState<number | null>(null)
+  const [openId, setOpenId] = useState<number | null>(null)
   const add = useSubmit()
   const remove = useSubmit()
 
@@ -26,6 +28,10 @@ export function ChildrenScreen() {
 
   const students = mine.data?.students ?? []
   const requests = mine.data?.requests ?? []
+
+  if (openId !== null) {
+    return <StudentPage studentId={openId} onBack={() => setOpenId(null)} />
+  }
 
   return (
     <main className="screen">
@@ -52,6 +58,13 @@ export function ChildrenScreen() {
             <div className="stack" key={student.id}>
               <div className="row row-between">
                 <strong>{studentName(student)}</strong>
+                <button
+                  className="button button-small"
+                  type="button"
+                  onClick={() => setOpenId(student.id)}
+                >
+                  Страница ребёнка
+                </button>
                 <button
                   className="button-quiet"
                   type="button"
