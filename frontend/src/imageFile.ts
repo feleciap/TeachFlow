@@ -54,3 +54,32 @@ export async function imageToDataUrl(file: File): Promise<string> {
 
   throw new Error('Image is too large')
 }
+
+const PHOTO_SIDE = 900
+const PHOTO_MAX_LENGTH = 140_000
+
+/** Сжимает снимок для отзыва: пропорции сохраняются (скриншот не обрезается), JPEG, до ~100 КБ. */
+export async function photoToDataUrl(file: File): Promise<string> {
+  const image = await load(file)
+  const scale = Math.min(1, PHOTO_SIDE / Math.max(image.naturalWidth, image.naturalHeight))
+  const canvas = document.createElement('canvas')
+
+  canvas.width = Math.max(1, Math.round(image.naturalWidth * scale))
+  canvas.height = Math.max(1, Math.round(image.naturalHeight * scale))
+
+  const context = canvas.getContext('2d')
+
+  if (!context) throw new Error('Canvas is not available')
+
+  context.fillStyle = '#fff'
+  context.fillRect(0, 0, canvas.width, canvas.height)
+  context.drawImage(image, 0, 0, canvas.width, canvas.height)
+
+  for (const quality of [0.8, 0.7, 0.6, 0.5, 0.4, 0.3]) {
+    const result = canvas.toDataURL('image/jpeg', quality)
+
+    if (result.length <= PHOTO_MAX_LENGTH) return result
+  }
+
+  throw new Error('Image is too large')
+}

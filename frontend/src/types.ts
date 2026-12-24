@@ -258,3 +258,22 @@ export interface Enrollment {
   /** Последний день действия; null: без срока. */
   until: string | null
 }
+
+export interface Review {
+  id: number
+  kind: 'parent' | 'external'
+  author_name: string
+  rating: number | null
+  text: string | null
+  source: string | null
+  link: string | null
+  photos: string[]
+  hidden: boolean
+  created_at: string
+}
+
+export interface Reviews {
+  average: number | null
+  count: number
+  items: Review[]
+}

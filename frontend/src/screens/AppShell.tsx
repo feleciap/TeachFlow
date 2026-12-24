@@ -3,11 +3,12 @@ import { useI18n } from '../i18n/useI18n'
 import { useWorkspace } from '../workspace/useWorkspace'
 import { HomeScreen } from './HomeScreen'
 import { ParentHome } from './ParentHome'
+import { ReviewsScreen } from './ReviewsScreen'
 import { ScheduleScreen } from './ScheduleScreen'
 import { SlotsScreen } from './SlotsScreen'
 import { StudentsScreen } from './StudentsScreen'
 
-type Tab = 'home' | 'schedule' | 'students' | 'slots' | 'profile'
+type Tab = 'home' | 'schedule' | 'students' | 'slots' | 'reviews' | 'profile'
 
 export function AppShell() {
   const { current, isStaff } = useWorkspace()
@@ -15,7 +16,7 @@ export function AppShell() {
   const [tab, setTab] = useState<Tab>(isStaff ? 'schedule' : 'home')
 
   const tabs: Tab[] = isStaff
-    ? ['schedule', 'students', 'slots', 'profile']
+    ? ['schedule', 'students', 'slots', 'reviews', 'profile']
     : ['home', 'profile']
 
   return (
@@ -25,6 +26,7 @@ export function AppShell() {
       {tab === 'home' && <ParentHome />}
       {tab === 'students' && <StudentsScreen />}
       {tab === 'slots' && <SlotsScreen />}
+      {tab === 'reviews' && <ReviewsScreen />}
       {tab === 'profile' && <HomeScreen />}
 
       <nav className="tabbar" aria-label={t('tab.nav')}>

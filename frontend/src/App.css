@@ -978,3 +978,87 @@ select {
   max-width: 100%;
   height: auto;
 }
+
+/* Отзывы */
+.review {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+
+.review-hidden {
+  opacity: 0.6;
+  border-style: dashed;
+}
+
+.review-text {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.stars {
+  color: #e0a100;
+  letter-spacing: 1px;
+}
+
+.stars-off {
+  color: var(--line);
+}
+
+.star-button {
+  font-size: 1.8rem;
+  line-height: 1;
+  padding: 4px 6px;
+  color: var(--line);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.star-on {
+  color: #e0a100;
+}
+
+.photo-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.photo-item,
+.photo-thumb {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 0;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.photo-item img,
+.photo-thumb img {
+  width: 88px;
+  height: 88px;
+  object-fit: cover;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+}
+
+.photo-big {
+  width: 100%;
+  height: auto;
+  border-radius: 12px;
+  cursor: zoom-out;
+}
+
+.file-button {
+  display: inline-block;
+  text-align: center;
+  cursor: pointer;
+}

@@ -51,7 +51,7 @@ export function ParentHome({ slug, onLogin }: { slug?: string; onLogin?: () => v
         )}
         {view === 'homework' && <HomeworkScreen />}
         {view === 'comments' && <CommentsScreen />}
-        {view === 'reviews' && <ReviewsScreen />}
+        {view === 'reviews' && <ReviewsScreen slug={teacherSlug} />}
         {view === 'children' && <ChildrenScreen />}
       </>
     )
