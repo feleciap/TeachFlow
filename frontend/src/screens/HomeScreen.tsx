@@ -2,6 +2,7 @@ import { useAuth } from '../auth/useAuth'
 import { useI18n } from '../i18n/useI18n'
 import { EmailAccess } from '../components/EmailAccess'
 import { JoinLinks } from '../components/JoinLinks'
+import { OnlineSettings } from '../components/OnlineSettings'
 import { StorefrontForm } from '../components/StorefrontForm'
 import { TeamSection } from '../components/TeamSection'
 import { WorkspaceSection } from '../components/WorkspaceSection'
@@ -33,6 +34,7 @@ export function HomeScreen() {
       <WorkspaceSection />
 
       {isStaff && <JoinLinks />}
+      {isStaff && <OnlineSettings />}
 
       {isOwner && <StorefrontForm key={current.id} />}
 

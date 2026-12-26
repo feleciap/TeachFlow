@@ -7,10 +7,12 @@ import { useOptionalWorkspace } from '../workspace/useWorkspace'
 import { ChildrenScreen } from './ChildrenScreen'
 import { CommentsScreen } from './CommentsScreen'
 import { HomeworkScreen } from './HomeworkScreen'
+import { MaterialsScreen } from './MaterialsScreen'
+import { OnlineScreen } from './OnlineScreen'
 import { ReviewsScreen } from './ReviewsScreen'
 import { ScheduleScreen } from './ScheduleScreen'
 
-type View = 'schedule' | 'homework' | 'comments' | 'reviews' | 'children'
+type View = 'schedule' | 'homework' | 'comments' | 'reviews' | 'online' | 'materials' | 'children'
 
 /** Главная страница учителя для родителя и для гостя: сначала рассказ об учителе, ниже большие кнопки.
  * slug: учитель из ссылки (гость). Вошедший родитель берёт учителя из выбранного пространства. */
@@ -28,12 +30,14 @@ export function ParentHome({ slug, onLogin }: { slug?: string; onLogin?: () => v
     { id: 'schedule', icon: '📅', title: t('hub.schedule'), hint: t('hub.scheduleHint') },
     { id: 'homework', icon: '📚', title: t('hub.homework'), hint: t('hub.homeworkHint') },
     { id: 'comments', icon: '💬', title: t('hub.comments'), hint: t('hub.commentsHint') },
+    { id: 'online', icon: '🎥', title: t('hub.online'), hint: t('hub.onlineHint') },
+    { id: 'materials', icon: '📖', title: t('hub.materials'), hint: t('hub.materialsHint') },
     { id: 'reviews', icon: '⭐', title: t('hub.reviews'), hint: t('hub.reviewsHint') },
   ]
 
   function pick(id: string) {
     // Домашка и комментарии личные: гостя просим войти.
-    if (!signedIn && (id === 'homework' || id === 'comments')) {
+    if (!signedIn && ['homework', 'comments', 'online', 'materials'].includes(id)) {
       setNeedLogin(true)
       return
     }
@@ -51,6 +55,8 @@ export function ParentHome({ slug, onLogin }: { slug?: string; onLogin?: () => v
         )}
         {view === 'homework' && <HomeworkScreen />}
         {view === 'comments' && <CommentsScreen />}
+        {view === 'online' && <OnlineScreen />}
+        {view === 'materials' && <MaterialsScreen />}
         {view === 'reviews' && <ReviewsScreen slug={teacherSlug} />}
         {view === 'children' && <ChildrenScreen />}
       </>

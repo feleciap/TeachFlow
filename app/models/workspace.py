@@ -52,6 +52,11 @@ class Workspace(Base):
     # Маленькое фото в виде data:image/...;base64,... (браузер сжимает его до загрузки).
     photo: Mapped[str | None] = mapped_column(Text, nullable=True)
 
+    # Ссылки на онлайн-занятия: видеозвонок и доска. Видны участникам, гостям не показываются.
+    online_link: Mapped[str | None] = mapped_column(String(500), nullable=True)
+
+    board_link: Mapped[str | None] = mapped_column(String(500), nullable=True)
+
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
 

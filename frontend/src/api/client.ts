@@ -96,18 +96,22 @@ async function toApiError(response: Response): Promise<ApiError> {
 interface RequestOptions {
   method?: string
   body?: unknown
+  /** Файл как есть (загрузка материалов). */
+  raw?: Blob
   /** false для запросов без токена (вход, регистрация, обновление токена). */
   auth?: boolean
 }
 
 async function send(
   path: string,
-  { method = 'GET', body, auth = true }: RequestOptions,
+  { method = 'GET', body, raw, auth = true }: RequestOptions,
 ): Promise<Response> {
   const headers: Record<string, string> = {}
   const token = tokenStore.getAccess()
 
-  if (body !== undefined) {
+  if (raw !== undefined) {
+    headers['Content-Type'] = 'application/octet-stream'
+  } else if (body !== undefined) {
     headers['Content-Type'] = 'application/json'
   }
 
@@ -123,7 +127,7 @@ async function send(
     return await fetch(`${API_URL}${path}`, {
       method,
       headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: raw ?? (body === undefined ? undefined : JSON.stringify(body)),
     })
   } catch {
     throw new ApiError(0, 'Нет связи с сервером. Проверьте интернет')
@@ -178,7 +182,7 @@ export function setUnauthorizedHandler(handler: (() => void) | null): void {
   onUnauthorized = handler
 }
 
-export async function api<T>(path: string, options: RequestOptions = {}): Promise<T> {
+async function request(path: string, options: RequestOptions): Promise<Response> {
   let response = await send(path, options)
 
   if (response.status === 401 && options.auth !== false) {
@@ -195,9 +199,20 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
     throw await toApiError(response)
   }
 
+  return response
+}
+
+export async function api<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const response = await request(path, options)
+
   if (response.status === 204) {
     return undefined as T
   }
 
   return (await response.json()) as T
+}
+
+/** Скачать файл с проверкой доступа: обычной ссылке токен не передать. */
+export async function apiBlob(path: string): Promise<Blob> {
+  return (await request(path, {})).blob()
 }

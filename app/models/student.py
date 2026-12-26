@@ -29,6 +29,11 @@ class Student(Base):
     # Заметка видна только учителю и помощникам.
     staff_note: Mapped[str | None] = mapped_column(String(1000), nullable=True)
 
+    # Свои ссылки ученика: если заданы, показываются вместо общих ссылок учителя.
+    online_link: Mapped[str | None] = mapped_column(String(500), nullable=True)
+
+    board_link: Mapped[str | None] = mapped_column(String(500), nullable=True)
+
     # Вместо удаления ученик архивируется: история занятий остаётся.
     archived: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
 

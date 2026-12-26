@@ -5,6 +5,7 @@ from app.core.config import settings
 # Все модели подключаются здесь, чтобы SQLAlchemy знал о каждой таблице при старте.
 import app.models.invite  # noqa: F401
 import app.models.learning  # noqa: F401
+import app.models.material  # noqa: F401
 import app.models.review  # noqa: F401
 import app.models.schedule  # noqa: F401
 import app.models.student  # noqa: F401

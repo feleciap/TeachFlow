@@ -12,6 +12,7 @@ from app.database.base import Base
 # Импорт нужен, чтобы Alembic увидел все таблицы (autogenerate и alembic check).
 import app.models.invite  # noqa: F401
 import app.models.learning  # noqa: F401
+import app.models.material  # noqa: F401
 import app.models.review  # noqa: F401
 import app.models.schedule  # noqa: F401
 import app.models.student  # noqa: F401

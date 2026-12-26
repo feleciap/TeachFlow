@@ -277,3 +277,37 @@ export interface Reviews {
   count: number
   items: Review[]
 }
+
+export interface OnlineInfo {
+  online_link: string | null
+  board_link: string | null
+  students: { student_id: number; name: string; online_link: string | null; board_link: string | null }[]
+}
+
+export type Visibility = 'staff' | 'all' | 'selected'
+
+export interface MaterialItem {
+  id: number
+  folder_id: number
+  kind: 'link' | 'file'
+  title: string
+  url: string | null
+  file_name: string | null
+  size: number | null
+  created_at: string
+}
+
+export interface MaterialFolder {
+  id: number
+  parent_id: number | null
+  name: string
+  visibility: Visibility
+  student_ids: number[]
+  items: MaterialItem[]
+}
+
+export interface Materials {
+  folders: MaterialFolder[]
+  used_bytes: number | null
+  limit_bytes: number | null
+}

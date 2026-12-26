@@ -50,6 +50,11 @@ class Settings(BaseSettings):
     # На сколько дней вперёд можно записаться.
     BOOKING_HORIZON_DAYS: int = 60
 
+    # Куда сохраняются загруженные материалы (в Docker это отдельный том), лимиты размера.
+    MATERIALS_DIR: str = "/data/materials"
+    MATERIAL_MAX_FILE_MB: int = 20
+    MATERIAL_MAX_TOTAL_MB: int = 500
+
     # Как долго подпись Telegram initData считается свежей.
     TELEGRAM_AUTH_MAX_AGE_SECONDS: int = 86400
 

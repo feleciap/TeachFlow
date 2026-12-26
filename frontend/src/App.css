@@ -1062,3 +1062,22 @@ select {
   text-align: center;
   cursor: pointer;
 }
+
+/* Шесть вкладок у учителя: уменьшаем текст, чтобы всё помещалось на телефоне */
+.tab {
+  min-width: 0;
+  padding: 8px 2px;
+  font-size: 0.75rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (min-width: 480px) {
+  .tab {
+    font-size: 0.9375rem;
+  }
+}
+
+.crumbs {
+  flex-wrap: wrap;
+}

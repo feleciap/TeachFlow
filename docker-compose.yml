@@ -3,8 +3,9 @@ services:
     build: .
 
     container_name: teachflow_app
-    command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000"
 
+    # Сначала применяем миграции базы (данные сохраняются), потом запускаем сервер.
+    command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000"
 
     ports:
       - "8000:8000"
@@ -12,11 +13,15 @@ services:
     env_file:
       - .env
 
+    # Загруженные материалы хранятся в томе и не пропадают при пересборке.
+    volumes:
+      - materials_data:/data/materials
+
     depends_on:
-      db: 
+      db:
         condition: service_healthy
       redis:
-        condition: service_started      
+        condition: service_started
 
   bot:
     build: .
@@ -42,13 +47,14 @@ services:
       POSTGRES_DB: app_db
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
-    
+
+    # Миграции запускаются при старте app, поэтому ждём, пока база примет подключения.
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d app_db"]
       interval: 3s
       timeout: 3s
       retries: 20
-    
+
     ports:
       - "5433:5432"
 
@@ -65,3 +71,4 @@ services:
 
 volumes:
   postgres_data:
+  materials_data:
