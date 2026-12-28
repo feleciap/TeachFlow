@@ -32,12 +32,12 @@ export function ParentHome({ slug, onLogin }: { slug?: string; onLogin?: () => v
   const teacherSlug = workspace?.current?.slug ?? slug ?? ''
 
   const buttons: BigButton[] = [
-    { id: 'schedule', icon: '📅', title: t('hub.schedule'), hint: t('hub.scheduleHint') },
-    { id: 'homework', icon: '📚', title: t('hub.homework'), hint: t('hub.homeworkHint') },
-    { id: 'comments', icon: '💬', title: t('hub.comments'), hint: t('hub.commentsHint') },
-    { id: 'online', icon: '🎥', title: t('hub.online'), hint: t('hub.onlineHint') },
-    { id: 'materials', icon: '📖', title: t('hub.materials'), hint: t('hub.materialsHint') },
-    { id: 'reviews', icon: '⭐', title: t('hub.reviews'), hint: t('hub.reviewsHint') },
+    { id: 'schedule', tone: 'schedule', icon: '📅', title: t('hub.schedule'), hint: t('hub.scheduleHint') },
+    { id: 'homework', tone: 'homework', icon: '📚', title: t('hub.homework'), hint: t('hub.homeworkHint') },
+    { id: 'comments', tone: 'comments', icon: '💬', title: t('hub.comments'), hint: t('hub.commentsHint') },
+    { id: 'online', tone: 'online', icon: '🎥', title: t('hub.online'), hint: t('hub.onlineHint') },
+    { id: 'materials', tone: 'materials', icon: '📖', title: t('hub.materials'), hint: t('hub.materialsHint') },
+    { id: 'reviews', tone: 'reviews', icon: '⭐', title: t('hub.reviews'), hint: t('hub.reviewsHint') },
   ]
 
   function pick(id: string) {

@@ -5,6 +5,11 @@ export type Lang = 'ru' | 'en'
 const STORAGE_KEY = 'tf_lang'
 const DICTIONARIES: Record<Lang, Record<string, string>> = { ru, en }
 
+/** Направление письма: для арабского и других языков справа налево здесь будет 'rtl'. */
+function directionOf(lang: Lang): 'ltr' | 'rtl' {
+  return (lang as string) === 'ar' ? 'rtl' : 'ltr'
+}
+
 function detect(): Lang {
   try {
     const saved = localStorage.getItem(STORAGE_KEY)
@@ -21,6 +26,7 @@ let current: Lang = detect()
 const listeners = new Set<() => void>()
 
 document.documentElement.lang = current
+document.documentElement.dir = directionOf(current)
 
 export const getLang = (): Lang => current
 
@@ -29,6 +35,7 @@ export function setLang(next: Lang): void {
 
   current = next
   document.documentElement.lang = next
+  document.documentElement.dir = directionOf(next)
 
   try {
     localStorage.setItem(STORAGE_KEY, next)

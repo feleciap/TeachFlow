@@ -2,22 +2,17 @@ import { useState, type FormEvent } from 'react'
 import { usePersistentState } from '../hooks/usePersistentState'
 import {
   approveParentRequest,
-  archiveStudent,
-  createParentInvite,
   createStudent,
   listParentRequests,
   listStudents,
   rejectParentRequest,
-  unlinkParent,
 } from '../api/people'
-import { InviteBox } from '../components/InviteBox'
-import { Thread } from '../components/Thread'
 import { TextField } from '../components/TextField'
 import { useLoad } from '../hooks/useLoad'
 import { StudentPage } from './StudentPage'
 import { useSubmit } from '../hooks/useSubmit'
 import { studentName } from '../roles'
-import type { Invite, ParentRequest, Student } from '../types'
+import type { ParentRequest, Student } from '../types'
 
 const NEW_STUDENT = 'new'
 
@@ -32,16 +27,18 @@ function guessStudent(request: ParentRequest, students: Student[]): string {
   return match ? String(match.id) : NEW_STUDENT
 }
 
-export function StudentsScreen() {
+export function StudentsScreen({ onChanged }: { onChanged?: () => void }) {
   const students = useLoad(listStudents, 'students')
   const requests = useLoad(listParentRequests, 'requests')
   const [openId, setOpenId] = usePersistentState<number | null>('student-open', null, (raw) =>
     raw === null || typeof raw === 'number' ? (raw as number | null) : undefined,
   )
+  const [adding, setAdding] = useState(false)
 
   function reloadAll() {
     students.reload()
     requests.reload()
+    onChanged?.()
   }
 
   if (openId !== null) {
@@ -51,12 +48,8 @@ export function StudentsScreen() {
   return (
     <main className="screen">
       <header className="stack">
-        <span className="brand">TeachFlow</span>
         <h1>Ученики</h1>
-        <p className="lead">
-          Нажмите на ученика: откроются его занятия, оплата, домашка и переписка. Родители приходят по вашей
-          ссылке и присылают запрос.
-        </p>
+        <p className="hint">Нажмите на имя: откроется страница ученика со всем, что его касается.</p>
       </header>
 
       {(students.error || requests.error) && (
@@ -79,21 +72,36 @@ export function StudentsScreen() {
         </section>
       )}
 
-      <AddStudentForm onAdded={reloadAll} />
-
       <section className="stack">
-        <h2>Список</h2>
-        {students.loading && <p className="hint">Загружаем…</p>}
-        {students.data?.length === 0 && <p className="hint">Учеников пока нет. Добавьте первого выше.</p>}
+        {students.loading && !students.data && <p className="hint">Загружаем…</p>}
+        {students.data?.length === 0 && <p className="hint">Учеников пока нет. Добавьте первого.</p>}
         {students.data?.map((student) => (
-          <StudentCard
-            key={student.id}
-            student={student}
-            onChanged={reloadAll}
-            onOpen={() => setOpenId(student.id)}
-          />
+          <button className="student-row" type="button" key={student.id} onClick={() => setOpenId(student.id)}>
+            <span>{studentName(student)}</span>
+            <span className="student-row-arrow" aria-hidden="true">
+              ›
+            </span>
+          </button>
         ))}
       </section>
+
+      {adding ? (
+        <>
+          <AddStudentForm
+            onAdded={() => {
+              setAdding(false)
+              reloadAll()
+            }}
+          />
+          <button className="button-quiet" type="button" onClick={() => setAdding(false)}>
+            Отмена
+          </button>
+        </>
+      ) : (
+        <button className="button" type="button" onClick={() => setAdding(true)}>
+          + Добавить ученика
+        </button>
+      )}
     </main>
   )
 }
@@ -206,107 +214,5 @@ function AddStudentForm({ onAdded }: { onAdded(): void }) {
         {pending ? 'Добавляем…' : 'Добавить'}
       </button>
     </form>
-  )
-}
-
-function StudentCard({
-  student,
-  onChanged,
-  onOpen,
-}: {
-  student: Student
-  onChanged(): void
-  onOpen(): void
-}) {
-  const { pending, error, run } = useSubmit()
-  const [invite, setInvite] = useState<Invite | null>(null)
-  const [confirmArchive, setConfirmArchive] = useState(false)
-  const [chat, setChat] = useState(false)
-
-  return (
-    <article className="card stack">
-      <div className="row row-between">
-        <h3>
-          <button className="student-link" type="button" onClick={onOpen}>
-            {studentName(student)}
-          </button>
-        </h3>
-        <button className="button button-small" type="button" onClick={onOpen}>
-          Открыть
-        </button>
-      </div>
-
-      {student.parents.length === 0 ? (
-        <p className="hint">Родители пока не привязаны.</p>
-      ) : (
-        student.parents.map((parent) => (
-          <div className="row row-between" key={parent.link_id}>
-            <div className="child-info">
-              <span>{parent.name}</span>
-              {parent.contact && <span className="hint">{parent.contact}</span>}
-            </div>
-            <button
-              className="button-quiet"
-              type="button"
-              disabled={pending}
-              onClick={() =>
-                void run(async () => {
-                  await unlinkParent(student.id, parent.link_id)
-                  onChanged()
-                })
-              }
-            >
-              Отвязать
-            </button>
-          </div>
-        ))
-      )}
-
-      {error && (
-        <p className="alert" role="alert">
-          {error}
-        </p>
-      )}
-
-      {invite && <InviteBox invite={invite} />}
-
-      {chat && <Thread studentId={student.id} />}
-
-      <div className="booking-actions">
-        <button className="button-quiet" type="button" onClick={() => setChat((value) => !value)}>
-          {chat ? 'Скрыть переписку' : 'Переписка с родителями'}
-        </button>
-        {!invite && (
-          <button
-            className="button button-small"
-            type="button"
-            disabled={pending}
-            onClick={() => void run(async () => setInvite(await createParentInvite(student.id)))}
-          >
-            Пригласить родителя
-          </button>
-        )}
-
-        {confirmArchive ? (
-          <button
-            className="button-danger"
-            type="button"
-            disabled={pending}
-            onClick={() =>
-              void run(async () => {
-                await archiveStudent(student.id)
-                onChanged()
-              })
-            }
-          >
-            Точно убрать в архив
-          </button>
-        ) : (
-          <button className="button-quiet" type="button" onClick={() => setConfirmArchive(true)}>
-            В архив
-          </button>
-        )}
-      </div>
-    </article>
   )
 }

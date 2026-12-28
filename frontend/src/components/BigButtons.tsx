@@ -1,8 +1,14 @@
+import type { CSSProperties } from 'react'
+
 export interface BigButton {
   id: string
   title: string
   hint: string
   icon: string
+  /** Цвет плитки: имя из --tone-*. */
+  tone?: string
+  /** Число-метка справа, например новые запросы. */
+  badge?: number
 }
 
 /** Три большие кнопки главного экрана. */
@@ -10,7 +16,13 @@ export function BigButtons({ items, onPick }: { items: BigButton[]; onPick(id: s
   return (
     <div className="bigbuttons">
       {items.map((item) => (
-        <button className="bigbutton" type="button" key={item.id} onClick={() => onPick(item.id)}>
+        <button
+          className="bigbutton"
+          type="button"
+          key={item.id}
+          style={item.tone ? ({ '--tone': `var(--tone-${item.tone})` } as CSSProperties) : undefined}
+          onClick={() => onPick(item.id)}
+        >
           <span className="bigbutton-icon" aria-hidden="true">
             {item.icon}
           </span>
@@ -18,6 +30,7 @@ export function BigButtons({ items, onPick }: { items: BigButton[]; onPick(id: s
             <strong>{item.title}</strong>
             <span className="hint">{item.hint}</span>
           </span>
+          {item.badge ? <span className="bigbutton-badge">{item.badge}</span> : null}
         </button>
       ))}
     </div>

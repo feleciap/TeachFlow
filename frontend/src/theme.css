@@ -1,0 +1,244 @@
+/*
+  Оформление второго шага: больше воздуха, крупные касания, спокойные цвета.
+  Файл подключается после App.css и переопределяет общие размеры и вид.
+  Отступы только логические (inline/block), чтобы для арабского всё зеркалилось само.
+*/
+:root {
+  --space: 24px;
+  --radius: 20px;
+  --radius-small: 14px;
+  --tap: 52px;
+
+  --shadow: 0 1px 2px rgb(28 42 68 / 4%), 0 10px 30px rgb(28 42 68 / 6%);
+
+  /* Цвет каждого раздела: плитка на главной и значок. */
+  --tone-schedule: #3b63e0;
+  --tone-students: #1f8a70;
+  --tone-homework: #7a4fd0;
+  --tone-comments: #d9692b;
+  --tone-materials: #c9961a;
+  --tone-online: #0f8fb0;
+  --tone-reviews: #d04f86;
+  --tone-money: #3f9a3a;
+}
+
+body {
+  font-size: 1.0625rem;
+  line-height: 1.55;
+}
+
+h1 {
+  font-size: 1.875rem;
+  letter-spacing: -0.02em;
+}
+
+h2 {
+  font-size: 1.25rem;
+}
+
+h3 {
+  font-size: 1.0625rem;
+}
+
+/* Каркас: больше воздуха между блоками */
+.screen {
+  gap: var(--space);
+  padding-block: 28px calc(110px + env(safe-area-inset-bottom));
+  padding-inline: 20px;
+}
+
+.stack {
+  gap: 14px;
+}
+
+.card {
+  padding: 22px;
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+}
+
+.hint,
+.lead {
+  line-height: 1.5;
+}
+
+/* Поля и кнопки крупнее */
+.field input,
+.field select,
+.field textarea,
+select,
+input:not([type='checkbox']):not([type='radio']):not([type='file']) {
+  min-height: var(--tap);
+  border-radius: var(--radius-small);
+}
+
+.button,
+.button-quiet,
+.button-danger {
+  min-height: var(--tap);
+  padding-inline: 22px;
+  border-radius: var(--radius-small);
+  font-size: 1.0625rem;
+}
+
+.button-small {
+  min-height: 44px;
+  padding-inline: 16px;
+}
+
+/* Верхняя панель: лёгкая, без рамки */
+.topbar {
+  padding-block: 12px;
+  padding-inline: 20px;
+  background: color-mix(in srgb, var(--page) 88%, transparent);
+  backdrop-filter: blur(10px);
+  border-block-end: 0;
+}
+
+.topbar-brand {
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.topbar-icon,
+.topbar-lang {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+/* Нижняя панель: плавающая «таблетка» из двух кнопок */
+.tabbar {
+  inset-inline: 16px;
+  inset-block-end: calc(12px + env(safe-area-inset-bottom));
+  width: auto;
+  max-width: 420px;
+  margin-inline: auto;
+  padding: 6px;
+  gap: 6px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.tab {
+  flex: 1;
+  min-height: 48px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  font-size: 1rem;
+  font-weight: 600;
+  text-overflow: clip;
+}
+
+.tab[aria-current='page'] {
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+/* Большие кнопки главной */
+.bigbuttons {
+  gap: 14px;
+}
+
+.bigbutton {
+  position: relative;
+  gap: 18px;
+  min-height: 92px;
+  padding: 18px 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  transition: transform 0.12s ease, border-color 0.12s ease;
+}
+
+.bigbutton:active {
+  transform: scale(0.985);
+}
+
+.bigbutton:hover {
+  border-color: var(--tone, var(--accent));
+}
+
+.bigbutton-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 56px;
+  height: 56px;
+  border-radius: 16px;
+  font-size: 1.7rem;
+  background: color-mix(in srgb, var(--tone, var(--accent)) 16%, var(--surface));
+}
+
+.bigbutton-text strong {
+  font-size: 1.1875rem;
+}
+
+.bigbutton-badge {
+  margin-inline-start: auto;
+  min-width: 28px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--tone, var(--accent));
+  color: #fff;
+  font-size: 0.875rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+@media (min-width: 560px) {
+  .bigbuttons {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+/* Строка ученика в списке: только имя, вся строка нажимается */
+.student-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 64px;
+  padding: 14px 20px;
+  text-align: start;
+  font: inherit;
+  font-size: 1.125rem;
+  font-weight: 600;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-small);
+  cursor: pointer;
+}
+
+.student-row:hover {
+  border-color: var(--accent);
+}
+
+.student-row-arrow {
+  color: var(--hint);
+}
+
+/* Занятие в списке «Сегодня» */
+.today-lesson {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 0;
+  border-block-end: 1px solid var(--line);
+}
+
+.today-lesson:last-child {
+  border-block-end: 0;
+}
+
+.today-time {
+  flex: none;
+  min-width: 64px;
+  font-size: 1.25rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}

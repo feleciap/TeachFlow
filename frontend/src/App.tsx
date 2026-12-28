@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import './App.css'
+import './theme.css'
 import { AuthProvider } from './auth/AuthProvider'
 import { useAuth } from './auth/useAuth'
 import { getPendingInvite, getPendingJoin } from './invite'

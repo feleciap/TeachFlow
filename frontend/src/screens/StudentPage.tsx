@@ -3,6 +3,7 @@ import { createHomework, deleteHomework, getStudentOverview, setHomeworkDone } f
 import { addPayment, removePayment, setPayment } from '../api/schedule'
 import type { StudentOverview } from '../types'
 import { BigButtons, type BigButton } from '../components/BigButtons'
+import { StudentManage } from '../components/StudentManage'
 import { EnrollmentsCard } from '../components/EnrollmentsCard'
 import { TextArea } from '../components/TextArea'
 import { TextField } from '../components/TextField'
@@ -35,10 +36,10 @@ export function StudentPage({ studentId, onBack }: { studentId: number; onBack()
   )
 
   const buttons: BigButton[] = [
-    { id: 'schedule', icon: '📅', title: t('hub.schedule'), hint: t('hub.scheduleHint') },
-    { id: 'homework', icon: '📚', title: t('hub.homework'), hint: t('hub.homeworkHint') },
-    { id: 'comments', icon: '💬', title: t('hub.comments'), hint: t('hub.commentsHint') },
-    { id: 'payment', icon: '💰', title: t('hub.payment'), hint: t('hub.paymentHint') },
+    { id: 'schedule', tone: 'schedule', icon: '📅', title: t('hub.schedule'), hint: t('hub.scheduleHint') },
+    { id: 'homework', tone: 'homework', icon: '📚', title: t('hub.homework'), hint: t('hub.homeworkHint') },
+    { id: 'comments', tone: 'comments', icon: '💬', title: t('hub.comments'), hint: t('hub.commentsHint') },
+    { id: 'payment', tone: 'money', icon: '💰', title: t('hub.payment'), hint: t('hub.paymentHint') },
   ]
 
   return (
@@ -79,7 +80,12 @@ export function StudentPage({ studentId, onBack }: { studentId: number; onBack()
             )}
           </section>
 
-          {view === null && <BigButtons items={buttons} onPick={(id) => setView(id as 'schedule' | 'homework' | 'comments' | 'payment')} />}
+          {view === null && (
+            <>
+              <BigButtons items={buttons} onPick={(id) => setView(id as 'schedule' | 'homework' | 'comments' | 'payment')} />
+              {isStaff && <StudentManage studentId={studentId} onArchived={onBack} />}
+            </>
+          )}
 
           {view === 'schedule' && (
             <>
