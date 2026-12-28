@@ -1,4 +1,5 @@
 import { useRef, useState, type FormEvent } from 'react'
+import { usePersistentState } from '../hooks/usePersistentState'
 import {
   addLink,
   createFolder,
@@ -38,10 +39,12 @@ export function MaterialsScreen() {
   const { isStaff } = useWorkspace()
   const materials = useLoad(getMaterials, 'materials')
   const students = useLoad(() => (isStaff ? listStudents() : Promise.resolve([] as Student[])), `mat-students|${isStaff}`)
-  const [folderId, setFolderId] = useState<number | null>(null)
+  const [folderId, setFolderId] = usePersistentState<number | null>('materials-folder', null, (raw) =>
+    raw === null || typeof raw === 'number' ? (raw as number | null) : undefined,
+  )
 
-  const folders = materials.data?.folders ?? []
-  const byId = new Map(folders.map((f) => [f.id, f]))
+  const folders: MaterialFolder[] = materials.data?.folders ?? []
+  const byId = new Map<number, MaterialFolder>(folders.map((f) => [f.id, f]))
   const current = folderId !== null ? (byId.get(folderId) ?? null) : null
 
   // Родителю могла открыться подпапка без родительской: такую показываем в корне.
@@ -100,7 +103,7 @@ export function MaterialsScreen() {
               <span className="bigbutton-text">
                 <strong>{folder.name}</strong>
                 <span className="hint">
-                  {isStaff ? `${ACCESS_LABEL[folder.visibility]} · ` : ''}
+                  {isStaff ? `${ACCESS_LABEL[folder.visibility]} (меняется внутри папки) · ` : ''}
                   {folder.items.length} материалов
                 </span>
               </span>
@@ -248,7 +251,7 @@ function StaffTools({
   const [folderName, setFolderName] = useState('')
   const [title, setTitle] = useState('')
   const [url, setUrl] = useState('')
-  const [settings, setSettings] = useState(false)
+  const [settings, setSettings] = useState(true)
   const [confirm, setConfirm] = useState(false)
 
   return (
@@ -326,7 +329,7 @@ function StaffTools({
 
           <section className="card stack">
             <button className="button-quiet" type="button" onClick={() => setSettings(!settings)}>
-              {settings ? 'Скрыть настройки папки' : 'Настройки папки: доступ, имя, перенос'}
+              {settings ? 'Скрыть доступ и настройки папки' : 'Доступ и настройки папки'}
             </button>
 
             {settings && (

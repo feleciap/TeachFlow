@@ -3,6 +3,7 @@ import { addLesson } from '../api/schedule'
 import { formatShortDay, toDateKey, toStartValue } from '../dates'
 import { useSubmit } from '../hooks/useSubmit'
 import { TextField } from './TextField'
+import { TimeInput } from './TimeInput'
 
 /** Разовое занятие в конкретный день: в недельное расписание оно не попадает и не повторяется. */
 export function OneTimeLessonForm() {
@@ -39,8 +40,8 @@ export function OneTimeLessonForm() {
 
       <TextField label="Дата" type="date" value={day} onChange={setDay} required />
       <div className="row">
-        <TextField label="Начало" type="time" value={start} onChange={setStart} required />
-        <TextField label="Конец" type="time" value={end} onChange={setEnd} required />
+        <TimeInput label="Начало" value={start} onChange={setStart} />
+        <TimeInput label="Конец" value={end} onChange={setEnd} />
       </div>
       <TextField
         label="Число мест (1 — индивидуальное)"

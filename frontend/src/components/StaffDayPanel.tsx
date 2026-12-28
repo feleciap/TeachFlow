@@ -7,6 +7,7 @@ import { BookingCard } from './BookingCard'
 import { BookingForm } from './BookingForm'
 import { LessonHomework } from './LessonHomework'
 import { TextField } from './TextField'
+import { TimeInput } from './TimeInput'
 
 interface StaffDayPanelProps {
   day: string
@@ -281,8 +282,8 @@ function AddLessonForm({ day, onChanged }: { day: string; onChanged(): void }) {
       <h3>Разовое занятие</h3>
 
       <div className="row">
-        <TextField label="Начало" type="time" value={start} onChange={setStart} required />
-        <TextField label="Конец" type="time" value={end} onChange={setEnd} required />
+        <TimeInput label="Начало" value={start} onChange={setStart} />
+        <TimeInput label="Конец" value={end} onChange={setEnd} />
       </div>
       <TextField
         label="Число мест (1 — индивидуальное)"

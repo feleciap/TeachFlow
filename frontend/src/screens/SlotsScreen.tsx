@@ -3,6 +3,7 @@ import { getSlots, saveSlots } from '../api/schedule'
 import { weekdaysFull } from '../dates'
 import { useLoad } from '../hooks/useLoad'
 import { useSubmit } from '../hooks/useSubmit'
+import { TimeInput } from '../components/TimeInput'
 import { OneTimeLessonForm } from '../components/OneTimeLessonForm'
 import type { SlotTemplate } from '../types'
 
@@ -88,24 +89,12 @@ export function SlotsScreen() {
                       <label className="visually-hidden" htmlFor={`start-${index}`}>
                         {name}: начало
                       </label>
-                      <input
-                        id={`start-${index}`}
-                        type="time"
-                        value={item.start}
-                        onChange={(event) => update(index, { start: event.target.value })}
-                        required
-                      />
+                      <TimeInput id={`start-${index}`} value={item.start} onChange={(start) => update(index, { start })} />
                       <span aria-hidden="true">–</span>
                       <label className="visually-hidden" htmlFor={`end-${index}`}>
                         {name}: конец
                       </label>
-                      <input
-                        id={`end-${index}`}
-                        type="time"
-                        value={item.end}
-                        onChange={(event) => update(index, { end: event.target.value })}
-                        required
-                      />
+                      <TimeInput id={`end-${index}`} value={item.end} onChange={(end) => update(index, { end })} />
                       <label className="visually-hidden" htmlFor={`cap-${index}`}>
                         {name}: число мест
                       </label>

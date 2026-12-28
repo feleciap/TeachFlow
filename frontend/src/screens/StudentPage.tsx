@@ -50,7 +50,8 @@ export function StudentPage({ studentId, onBack }: { studentId: number; onBack()
             ← {t('hub.back')}
           </button>
         </div>
-        <h1>{data ? studentName(data.student) : 'Ученик'}</h1>
+        <p className="hint">{t('student.label')}</p>
+        <h1>{data ? studentName(data.student) : t('student.label')}</h1>
         {data?.birth_year && <p className="hint">Год рождения: {data.birth_year}</p>}
         {isStaff && data?.staff_note && <p className="hint">Заметка: {data.staff_note}</p>}
       </header>

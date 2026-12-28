@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { usePersistentState } from '../hooks/usePersistentState'
 import { BackBar, BigButtons, type BigButton } from '../components/BigButtons'
 import { Storefront } from '../components/Storefront'
 import { useAuth } from '../auth/useAuth'
@@ -20,7 +21,11 @@ export function ParentHome({ slug, onLogin }: { slug?: string; onLogin?: () => v
   const { user } = useAuth()
   const workspace = useOptionalWorkspace()
   const { t } = useI18n()
-  const [view, setView] = useState<View | null>(null)
+  const [view, setView] = usePersistentState<View | null>('home-view', null, (raw) =>
+    raw === null || ['schedule', 'homework', 'comments', 'reviews', 'online', 'materials', 'children'].includes(raw as string)
+      ? (raw as View | null)
+      : undefined,
+  )
   const [needLogin, setNeedLogin] = useState(false)
 
   const signedIn = user !== null

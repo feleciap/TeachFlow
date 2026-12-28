@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { usePersistentState } from '../hooks/usePersistentState'
 import { useI18n } from '../i18n/useI18n'
 import { useWorkspace } from '../workspace/useWorkspace'
 import { HomeScreen } from './HomeScreen'
@@ -14,11 +14,16 @@ type Tab = 'home' | 'schedule' | 'students' | 'slots' | 'materials' | 'reviews' 
 export function AppShell() {
   const { current, isStaff } = useWorkspace()
   const { t } = useI18n()
-  const [tab, setTab] = useState<Tab>(isStaff ? 'schedule' : 'home')
-
   const tabs: Tab[] = isStaff
     ? ['schedule', 'students', 'slots', 'materials', 'reviews', 'profile']
     : ['home', 'profile']
+
+  // Обновили страницу: остаёмся в том же разделе, а не уходим на главную.
+  const [tab, setTab] = usePersistentState<Tab>(
+    'tab',
+    isStaff ? 'schedule' : 'home',
+    (raw) => (tabs.includes(raw as Tab) ? (raw as Tab) : undefined),
+  )
 
   return (
     // key: при смене учителя все экраны создаются заново и не показывают чужие данные.

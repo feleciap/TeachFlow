@@ -1,4 +1,6 @@
+import { useState } from 'react'
 import { useAuth } from '../auth/useAuth'
+import { CONTACTS } from '../contacts'
 import { useI18n } from '../i18n/useI18n'
 
 function SignInIcon() {
@@ -21,6 +23,16 @@ function SignOutIcon() {
   )
 }
 
+function HelpIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="9" />
+      <path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7" />
+      <path d="M12 17h.01" />
+    </svg>
+  )
+}
+
 function GlobeIcon() {
   return (
     <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -38,6 +50,9 @@ function GlobeIcon() {
 export function TopBar({ onSignIn }: { onSignIn?: () => void }) {
   const { user, signOut } = useAuth()
   const { lang, setLang, t } = useI18n()
+  const [contactsOpen, setContactsOpen] = useState(false)
+
+  const hasContacts = Boolean(CONTACTS.phone || CONTACTS.telegram || CONTACTS.email)
 
   return (
     <header className="topbar">
@@ -58,6 +73,17 @@ export function TopBar({ onSignIn }: { onSignIn?: () => void }) {
         >
           <GlobeIcon />
           <span>{lang === 'ru' ? 'RU' : 'EN'}</span>
+        </button>
+
+        <button
+          className="topbar-icon"
+          type="button"
+          aria-label={t('top.contacts')}
+          aria-expanded={contactsOpen}
+          title={t('top.contacts')}
+          onClick={() => setContactsOpen(!contactsOpen)}
+        >
+          <HelpIcon />
         </button>
 
         {user ? (
@@ -84,6 +110,27 @@ export function TopBar({ onSignIn }: { onSignIn?: () => void }) {
           )
         )}
       </div>
+    
+      {contactsOpen && (
+        <div className="contacts-panel" role="dialog" aria-label={t('contacts.title')}>
+          <strong>{t('contacts.title')}</strong>
+          {hasContacts ? <p className="hint">{t('contacts.text')}</p> : <p className="hint">{t('contacts.empty')}</p>}
+
+          {CONTACTS.phone && (
+            <a href={`tel:${CONTACTS.phone.replace(/[^+\d]/g, '')}`}>{CONTACTS.phone}</a>
+          )}
+          {CONTACTS.telegram && (
+            <a href={`https://t.me/${CONTACTS.telegram}`} target="_blank" rel="noopener noreferrer">
+              Telegram: @{CONTACTS.telegram}
+            </a>
+          )}
+          {CONTACTS.email && <a href={`mailto:${CONTACTS.email}`}>{CONTACTS.email}</a>}
+
+          <button className="button-quiet" type="button" onClick={() => setContactsOpen(false)}>
+            {t('contacts.close')}
+          </button>
+        </div>
+      )}
     </header>
   )
 }

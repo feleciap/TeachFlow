@@ -150,6 +150,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (getInitData()) setSignedOut(true)
 
     setTelegramError(null)
+
+    // Запомненный раздел и открытая страница ученика принадлежат прежнему аккаунту: забываем их.
+    try {
+      Object.keys(window.sessionStorage)
+        .filter((key) => ['tf_tab', 'tf_home-view', 'tf_student-open', 'tf_materials-folder'].includes(key))
+        .forEach((key) => window.sessionStorage.removeItem(key))
+    } catch {
+      // Хранилище недоступно: нечего чистить.
+    }
+
     dropSession()
   }, [dropSession])
 

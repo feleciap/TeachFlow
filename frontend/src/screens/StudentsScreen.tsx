@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { usePersistentState } from '../hooks/usePersistentState'
 import {
   approveParentRequest,
   archiveStudent,
@@ -34,7 +35,9 @@ function guessStudent(request: ParentRequest, students: Student[]): string {
 export function StudentsScreen() {
   const students = useLoad(listStudents, 'students')
   const requests = useLoad(listParentRequests, 'requests')
-  const [openId, setOpenId] = useState<number | null>(null)
+  const [openId, setOpenId] = usePersistentState<number | null>('student-open', null, (raw) =>
+    raw === null || typeof raw === 'number' ? (raw as number | null) : undefined,
+  )
 
   function reloadAll() {
     students.reload()

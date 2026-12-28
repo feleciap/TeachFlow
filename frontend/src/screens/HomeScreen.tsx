@@ -9,9 +9,6 @@ import { WorkspaceSection } from '../components/WorkspaceSection'
 import { roleLabel } from '../roles'
 import { useWorkspace } from '../workspace/useWorkspace'
 
-// Разделы, которые ещё в разработке.
-const COMING = ['home.soon.reviews', 'home.soon.telegram'] as const
-
 export function HomeScreen() {
   const { user } = useAuth()
   const { t } = useI18n()
@@ -27,7 +24,7 @@ export function HomeScreen() {
         <h1>{t('home.hello', { name: displayName })}</h1>
         <p className="hint">{current.name}</p>
         <p className="role-chip" data-role={role}>
-          {roleLabel(role)}
+          {t('home.youAre', { role: roleLabel(role).toLowerCase() })}
         </p>
       </header>
 
@@ -41,18 +38,6 @@ export function HomeScreen() {
       {isOwner && <TeamSection />}
 
       <EmailAccess />
-
-      <section className="card stack">
-        <h2>{t('home.soon')}</h2>
-        <ul className="section-list">
-          {COMING.map((key) => (
-            <li key={key}>
-              <span>{t(key)}</span>
-              <span className="tag">{t('home.soonTag')}</span>
-            </li>
-          ))}
-        </ul>
-      </section>
 
     </main>
   )
