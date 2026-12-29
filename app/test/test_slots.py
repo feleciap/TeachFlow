@@ -220,6 +220,17 @@ def test_resend_keeps_payload_and_replaces_code():
     run(scenario())
 
 
+def test_template_valid_from_skips_past_days():
+    from datetime import date, time
+
+    from app.services.slots import SlotTemplate, build_occurrences
+
+    template = SlotTemplate(0, time(10, 0), time(11, 0), 1, None, date(2026, 12, 14))
+    result = build_occurrences(date(2026, 12, 1), date(2026, 12, 28), [template], set(), [])
+    days = [o.start.date() for o in result]
+    assert days == [date(2026, 12, 14), date(2026, 12, 21), date(2026, 12, 28)]
+
+
 if __name__ == "__main__":
     tests = [fn for name, fn in sorted(globals().items()) if name.startswith("test_")]
     for fn in tests:

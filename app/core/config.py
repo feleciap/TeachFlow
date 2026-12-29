@@ -82,3 +82,13 @@ class Settings(BaseSettings):
     )
 
 settings = Settings()
+
+_WEAK_SECRETS = {"", "change-me", "secret", "changeme"}
+
+if not settings.DEBUG:
+    # На боевом сервере слабый ключ или пароль базы по умолчанию недопустимы.
+    if settings.SECRET_KEY in _WEAK_SECRETS or len(settings.SECRET_KEY) < 32:
+        raise RuntimeError("SECRET_KEY слишком простой: нужна случайная строка от 32 символов")
+
+    if settings.DB_PASSWORD in {"postgres", ""}:
+        raise RuntimeError("DB_PASSWORD по умолчанию нельзя использовать на сервере")

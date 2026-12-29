@@ -177,6 +177,8 @@ export interface RegisterData {
 export interface Recipient {
   student: StudentBrief
   done: boolean
+  /** Фото выполненной работы от родителя. */
+  answer_photos: string[]
 }
 
 /** Задание глазами сотрудника. student = null: всей группе занятия. */
@@ -188,6 +190,7 @@ export interface HomeworkStaff {
   text: string
   due_date: string | null
   student: StudentBrief | null
+  photos: string[]
   recipients: Recipient[]
 }
 
@@ -200,6 +203,8 @@ export interface HomeworkParent {
   due_date: string | null
   student: StudentBrief
   done: boolean
+  photos: string[]
+  answer_photos: string[]
 }
 
 export interface Message {
@@ -219,6 +224,8 @@ export interface StudentHomework {
   text: string
   due_date: string | null
   done: boolean
+  photos: string[]
+  answer_photos: string[]
   /** true: задание всей группе, false: лично ученику */
   group: boolean
 }
@@ -238,6 +245,26 @@ export interface StudentOverview {
   debt: number
   credit: number
   payments: PaymentRecord[]
+  package: PackageSummary
+}
+
+export interface PackageRecord {
+  id: number
+  lessons: number
+  starts_on: string
+  note: string | null
+  created_at: string
+}
+
+/** Остаток занятий по абонементам. has_package=false: абонемента нет. */
+export interface PackageSummary {
+  has_package: boolean
+  total: number
+  used: number
+  planned: number
+  left: number
+  overdrawn: number
+  packages: PackageRecord[]
 }
 
 export interface PaymentRecord {

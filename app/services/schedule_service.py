@@ -28,6 +28,7 @@ from app.schemas.schedule import (
     EnrollmentCreate,
     EnrollmentRead,
     LessonCreate,
+    LessonMove,
     LessonPatch,
     LessonRead,
     PaymentUpdate,
@@ -99,7 +100,7 @@ class ScheduleService:
 
     async def _templates(self) -> list[SlotTemplate]:
         return [
-            SlotTemplate(row.weekday, row.start_time, row.end_time, row.capacity, row.title)
+            SlotTemplate(row.weekday, row.start_time, row.end_time, row.capacity, row.title, row.valid_from)
             for row in await self.get_slots()
         ]
 
@@ -389,7 +390,13 @@ class ScheduleService:
         price = workspace.lesson_price if workspace else None
         created = False
 
-        for enrollment, occurrence in todo:
+        # Ученикам с абонементом записи ставятся только пока есть остаток занятий.
+        room = await PaymentService(self.session, self.ws).package_room({e.student_id for e, _ in todo})
+
+        for enrollment, occurrence in sorted(todo, key=lambda pair: pair[1].start):
+            if enrollment.student_id in room and room[enrollment.student_id] <= 0:
+                continue
+
             lesson = await self._materialize(occurrence)
 
             if lesson.cancelled:
@@ -435,6 +442,9 @@ class ScheduleService:
             await self.session.flush()
             created = True
 
+            if enrollment.student_id in room:
+                room[enrollment.student_id] -= 1
+
         try:
             await self.session.commit()
         except IntegrityError:
@@ -456,9 +466,15 @@ class ScheduleService:
         if problem:
             raise _error(status.HTTP_400_BAD_REQUEST, problem)
 
+        # Неизменённые строки сохраняют свою дату начала, новые действуют с сегодняшнего дня.
+        old = {(row.weekday, row.start_time, row.end_time): row.valid_from for row in await self.get_slots()}
+        today = local_now(settings.LOCAL_UTC_OFFSET_MINUTES).date()
+
         await self.session.execute(delete(ScheduleSlot).where(ScheduleSlot.workspace_id == self.ws))
 
         for item in items:
+            key = (item.weekday, item.start, item.end)
+
             self.session.add(
                 ScheduleSlot(
                     workspace_id=self.ws,
@@ -467,6 +483,7 @@ class ScheduleService:
                     end_time=item.end,
                     capacity=item.capacity,
                     title=item.title,
+                    valid_from=old[key] if key in old else today,
                 )
             )
 
@@ -647,6 +664,90 @@ class ScheduleService:
         await self.session.commit()
 
         return await self._lesson_read(data.start)
+
+    async def move_lesson(self, data: LessonMove) -> LessonRead:
+        """Перенос занятия (форс-мажор): записи и домашние задания переезжают на новое время."""
+        from app.models.learning import Homework
+
+        if data.new_end <= data.new_start or data.new_end.date() != data.new_start.date():
+            raise _error(status.HTTP_400_BAD_REQUEST, "Invalid slot")
+
+        if data.new_start == data.start:
+            raise _error(status.HTTP_400_BAD_REQUEST, "Invalid slot")
+
+        occurrence = await self._occurrence_at(data.start)
+
+        if occurrence is None or occurrence.cancelled:
+            raise _error(status.HTTP_404_NOT_FOUND, "Lesson not found")
+
+        day = data.new_start.date()
+
+        if await self.session.get(DayOff, (self.ws, day)):
+            raise _error(status.HTTP_409_CONFLICT, "Day off")
+
+        for other in await self.occurrences(day, day):
+            if other.start == occurrence.start or other.cancelled:
+                continue
+
+            if intervals_overlap(data.new_start, data.new_end, other.start, other.end):
+                raise _error(status.HTTP_409_CONFLICT, "Slots overlap")
+
+        original = await self._materialize(occurrence)
+
+        moved = Lesson(
+            workspace_id=self.ws,
+            start_at=data.new_start,
+            end_at=data.new_end,
+            capacity=original.capacity,
+            title=original.title,
+            source="manual",
+        )
+        self.session.add(moved)
+
+        try:
+            await self.session.flush()
+        except IntegrityError:
+            await self.session.rollback()
+            raise _error(status.HTTP_409_CONFLICT, "Lesson already exists")
+
+        students = set(
+            (
+                await self.session.execute(
+                    select(Booking.student_id).where(
+                        Booking.workspace_id == self.ws,
+                        Booking.lesson_id == original.id,
+                        Booking.status.in_(BLOCKING_STATUSES),
+                    )
+                )
+            ).scalars()
+        )
+
+        await self.session.execute(
+            update(Booking)
+            .where(
+                Booking.workspace_id == self.ws,
+                Booking.lesson_id == original.id,
+                Booking.status.in_(BLOCKING_STATUSES),
+            )
+            .values(lesson_id=moved.id)
+        )
+
+        await self.session.execute(
+            update(Homework)
+            .where(Homework.workspace_id == self.ws, Homework.lesson_id == original.id)
+            .values(lesson_id=moved.id)
+        )
+
+        original.cancelled = True
+
+        payments = PaymentService(self.session, self.ws)
+
+        for student_id in students:
+            await payments.reallocate(student_id)
+
+        await self.session.commit()
+
+        return await self._lesson_read(data.new_start)
 
     # --- записи ---
 

@@ -4,12 +4,13 @@ from typing import Annotated
 from pydantic import BaseModel, Field, NaiveDatetime
 
 from app.schemas.people import StudentBrief
-from app.schemas.schedule import BookingRead, PaymentRead
+from app.schemas.review import _Photos
+from app.schemas.schedule import BookingRead, PackageSummary, PaymentRead
 
 Text = Annotated[str, Field(min_length=1, max_length=2000)]
 
 
-class HomeworkCreate(BaseModel):
+class HomeworkCreate(_Photos):
     # По времени начала находим занятие.
     start: NaiveDatetime
     # None: всем, кто записан на это занятие.
@@ -27,6 +28,7 @@ class HomeworkUpdate(BaseModel):
 class Recipient(BaseModel):
     student: StudentBrief
     done: bool
+    answer_photos: list[str] = []
 
 
 class HomeworkStaffRead(BaseModel):
@@ -38,6 +40,7 @@ class HomeworkStaffRead(BaseModel):
     due_date: date | None
     # Пусто: задание всей группе.
     student: StudentBrief | None
+    photos: list[str] = []
     recipients: list[Recipient]
 
 
@@ -49,9 +52,11 @@ class HomeworkParentRead(BaseModel):
     due_date: date | None
     student: StudentBrief
     done: bool
+    photos: list[str] = []
+    answer_photos: list[str] = []
 
 
-class DoneUpdate(BaseModel):
+class DoneUpdate(_Photos):
     student_id: int
     done: bool
 
@@ -79,6 +84,8 @@ class StudentHomework(BaseModel):
     text: str
     due_date: date | None
     done: bool
+    photos: list[str] = []
+    answer_photos: list[str] = []
     # True: задание всей группе занятия, False: лично этому ученику.
     group: bool
 
@@ -100,3 +107,4 @@ class StudentOverview(BaseModel):
     debt: int = 0
     credit: int = 0
     payments: list[PaymentRead] = []
+    package: PackageSummary = PackageSummary()

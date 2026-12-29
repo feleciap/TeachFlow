@@ -94,7 +94,13 @@ async def mark_homework_done(
     ctx: Ctx = Depends(require_role(UserRole.PARENT)),
     db: AsyncSession = Depends(get_db),
 ):
-    await LearningService(db, ctx.workspace_id).set_done(ctx.user, homework_id, data.student_id, data.done)
+    await LearningService(db, ctx.workspace_id).set_done(
+        ctx.user,
+        homework_id,
+        data.student_id,
+        data.done,
+        data.photos if "photos" in data.model_fields_set else None,
+    )
 
 
 # --- страница ученика: сотрудники и привязанные родители ---

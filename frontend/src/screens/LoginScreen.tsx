@@ -77,6 +77,13 @@ export function LoginScreen({ onBack }: { onBack?: () => void }) {
 
       {notice && <p className="notice">{notice}</p>}
 
+      <p className="hint">
+        {t('login.consent')}{' '}
+        <a href="/privacy.html" target="_blank" rel="noopener noreferrer">
+          {t('login.privacy')}
+        </a>
+      </p>
+
       {mode === 'login' && inTelegram && (
         <TelegramButton onClick={signInWithTelegram} />
       )}

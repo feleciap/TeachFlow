@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { addDayOff, addLesson, createBooking, patchLesson, removeDayOff, setBookingStatus } from '../api/schedule'
+import { addDayOff, addLesson, createBooking, moveLesson, patchLesson, removeDayOff, setBookingStatus } from '../api/schedule'
 import { formatDay, timeOf, toStartValue } from '../dates'
 import { useSubmit } from '../hooks/useSubmit'
 import type { BookingStatus, DayOff, HomeworkStaff, Lesson, StudentBrief } from '../types'
@@ -118,6 +118,10 @@ function LessonCard({
   const action = useSubmit()
   const [booking, setBooking] = useState(false)
   const [confirmCancel, setConfirmCancel] = useState(false)
+  const [moving, setMoving] = useState(false)
+  const [newDay, setNewDay] = useState(lesson.start.slice(0, 10))
+  const [newStart, setNewStart] = useState(timeOf(lesson.start))
+  const [newEnd, setNewEnd] = useState(timeOf(lesson.end))
 
   const label = `${timeOf(lesson.start)}–${timeOf(lesson.end)}`
   const taken = lesson.capacity - lesson.seats_left
@@ -186,6 +190,9 @@ function LessonCard({
           >
             Мест +
           </button>
+          <button className="button-quiet" type="button" onClick={() => setMoving((value) => !value)}>
+            Перенести
+          </button>
           {confirmCancel ? (
             <button
               className="button-danger"
@@ -207,6 +214,38 @@ function LessonCard({
             </button>
           )}
         </div>
+      )}
+
+      {moving && !lesson.cancelled && (
+        <form
+          className="card stack"
+          onSubmit={(event) => {
+            event.preventDefault()
+            void action.run(async () => {
+              await moveLesson({
+                start: lesson.start,
+                new_start: toStartValue(newDay, newStart),
+                new_end: toStartValue(newDay, newEnd),
+              })
+              setMoving(false)
+              onChanged()
+            })
+          }}
+        >
+          <h3>Перенести занятие</h3>
+          <TextField label="Новая дата" type="date" value={newDay} onChange={setNewDay} required />
+          <div className="row">
+            <TimeInput label="Начало" value={newStart} onChange={setNewStart} />
+            <TimeInput label="Конец" value={newEnd} onChange={setNewEnd} />
+          </div>
+          <p className="hint">Все записи и домашние задания переедут на новое время.</p>
+          <button className="button" type="submit" disabled={action.pending}>
+            {action.pending ? 'Переносим…' : 'Перенести'}
+          </button>
+          <button className="button-quiet" type="button" onClick={() => setMoving(false)}>
+            Отмена
+          </button>
+        </form>
       )}
 
       {lesson.cancelled && (

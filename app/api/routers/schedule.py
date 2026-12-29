@@ -16,8 +16,11 @@ from app.schemas.schedule import (
     EnrollmentCreate,
     EnrollmentRead,
     LessonCreate,
+    LessonMove,
     LessonPatch,
     LessonRead,
+    PackageCreate,
+    PackageSummary,
     PaymentCreate,
     PaymentRead,
     PaymentUpdate,
@@ -145,6 +148,15 @@ async def create_lesson(
     return await ScheduleService(db, ctx.workspace_id).create_lesson(data)
 
 
+@router.post("/schedule/lessons/move", response_model=LessonRead)
+async def move_lesson(
+    data: LessonMove,
+    ctx: Ctx = Depends(require_staff),
+    db: AsyncSession = Depends(get_db),
+):
+    return await ScheduleService(db, ctx.workspace_id).move_lesson(data)
+
+
 @router.patch("/schedule/lessons", response_model=LessonRead)
 async def patch_lesson(
     data: LessonPatch,
@@ -257,3 +269,32 @@ async def delete_payment(
     db: AsyncSession = Depends(get_db),
 ):
     await PaymentService(db, ctx.workspace_id).delete(payment_id)
+
+
+# --- абонементы: N занятий, остаток считается автоматически ---
+
+@router.post(
+    "/students/{student_id}/packages",
+    response_model=PackageSummary,
+    status_code=status.HTTP_201_CREATED,
+)
+async def add_package(
+    student_id: int,
+    data: PackageCreate,
+    ctx: Ctx = Depends(require_staff),
+    db: AsyncSession = Depends(get_db),
+):
+    summary = await PaymentService(db, ctx.workspace_id).add_package(student_id, data)
+    # Постоянное время ученика сразу заполняется занятиями по новому абонементу.
+    await ScheduleService(db, ctx.workspace_id).extend_enrollments()
+
+    return await PaymentService(db, ctx.workspace_id).package_summary(student_id) or summary
+
+
+@router.delete("/packages/{package_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_package(
+    package_id: int,
+    ctx: Ctx = Depends(require_staff),
+    db: AsyncSession = Depends(get_db),
+):
+    await PaymentService(db, ctx.workspace_id).delete_package(package_id)

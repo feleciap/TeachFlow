@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
-import { createHomework, deleteHomework, getStudentOverview, setHomeworkDone } from '../api/learning'
-import { addPayment, removePayment, setPayment } from '../api/schedule'
+import { createHomework, deleteHomework, getStudentOverview } from '../api/learning'
+import { addPackage, addPayment, removePackage, removePayment, setPayment } from '../api/schedule'
 import type { StudentOverview } from '../types'
 import { BigButtons, type BigButton } from '../components/BigButtons'
 import { StudentManage } from '../components/StudentManage'
@@ -14,6 +14,9 @@ import { useSubmit } from '../hooks/useSubmit'
 import { bookingStatusLabel, formatMoney, studentName } from '../roles'
 import type { Booking, StudentHomework } from '../types'
 import { useI18n } from '../i18n/useI18n'
+import { HomeworkDoneControl } from '../components/HomeworkDoneControl'
+import { PhotoGallery } from '../components/PhotoGallery'
+import { PhotoPicker } from '../components/PhotoPicker'
 import { useWorkspace } from '../workspace/useWorkspace'
 
 const LESSONS_SHOWN = 15
@@ -77,6 +80,11 @@ export function StudentPage({ studentId, onBack }: { studentId: number; onBack()
               <p className="done-mark">✓ Долгов нет, аванс {formatMoney(data.credit)}</p>
             ) : (
               <p className="done-mark">✓ Долгов нет</p>
+            )}
+            {data.package.has_package && (
+              <p>
+                <strong>{t('package.left', { left: data.package.left, total: data.package.total })}</strong>
+              </p>
             )}
           </section>
 
@@ -238,6 +246,8 @@ function HomeworkRow({
 
       <p>{item.text}</p>
 
+      <PhotoGallery photos={item.photos} />
+
       {item.due_date && <span className="hint">Сдать до {formatShortDay(item.due_date)}</span>}
 
       {error && (
@@ -249,6 +259,7 @@ function HomeworkRow({
       {staff ? (
         <>
           <span className={item.done ? 'done-mark' : 'hint'}>{item.done ? '✓ Сделано' : '○ Пока не отмечено'}</span>
+          <PhotoGallery photos={item.answer_photos} />
           <div className="booking-actions">
             {confirm ? (
               <button
@@ -272,21 +283,13 @@ function HomeworkRow({
           </div>
         </>
       ) : (
-        <div className="booking-actions">
-          <button
-            className={item.done ? 'button-quiet' : 'button button-small'}
-            type="button"
-            disabled={pending}
-            onClick={() =>
-              void run(async () => {
-                await setHomeworkDone(item.id, studentId, !item.done)
-                onChanged()
-              })
-            }
-          >
-            {item.done ? '✓ Сделано (снять отметку)' : 'Отметить «сделано»'}
-          </button>
-        </div>
+        <HomeworkDoneControl
+          homeworkId={item.id}
+          studentId={studentId}
+          done={item.done}
+          answerPhotos={item.answer_photos}
+          onChanged={onChanged}
+        />
       )}
     </article>
   )
@@ -306,6 +309,7 @@ function HomeworkForm({
   const [picked, setPicked] = useState<string | null>(null)
   const [text, setText] = useState('')
   const [dueDate, setDueDate] = useState('')
+  const [photos, setPhotos] = useState<string[]>([])
 
   if (lessons.length === 0) {
     return <p className="hint">Задание можно задать, когда у ученика есть занятие.</p>
@@ -331,7 +335,9 @@ function HomeworkForm({
         student_id: studentId,
         text: text.trim(),
         due_date: dueDate || undefined,
+        photos,
       })
+      setPhotos([])
       setText('')
       setDueDate('')
       setPicked(null)
@@ -359,6 +365,7 @@ function HomeworkForm({
 
       <TextArea label="Что задать" value={text} onChange={setText} maxLength={2000} required />
       <TextField label="Сдать до (необязательно)" type="date" value={dueDate} onChange={setDueDate} />
+      <PhotoPicker photos={photos} onChange={setPhotos} />
 
       {error && (
         <p className="alert" role="alert">
@@ -422,6 +429,7 @@ function PaymentView({
             ✓ Долгов нет{data.credit > 0 ? `, аванс ${formatMoney(data.credit)}` : ''}
           </p>
         )}
+        <PackageBlock data={data} studentId={studentId} staff={staff} onChanged={onChanged} />
         <p className="hint">
           Внесённые деньги закрывают самые ранние занятия по порядку. Если на очередное занятие не хватает, оно
           и все следующие остаются неоплаченными.
@@ -488,5 +496,112 @@ function PaymentView({
         ))}
       </section>
     </>
+  )
+}
+
+/** Абонемент: сколько занятий куплено и сколько осталось. Учитель добавляет новый абонемент. */
+function PackageBlock({
+  data,
+  studentId,
+  staff,
+  onChanged,
+}: {
+  data: StudentOverview
+  studentId: number
+  staff: boolean
+  onChanged(): void
+}) {
+  const { t } = useI18n()
+  const { pending, error, run } = useSubmit()
+  const [open, setOpen] = useState(false)
+  const [lessons, setLessons] = useState('8')
+  const [amount, setAmount] = useState('')
+
+  const pack = data.package
+  const validLessons = /^\d+$/.test(lessons.trim()) && Number(lessons) >= 1 && Number(lessons) <= 100
+  const validAmount = amount.trim() === '' || (/^\d+$/.test(amount.trim()) && Number(amount) > 0)
+
+  return (
+    <div className="stack">
+      <h3>{t('package.title')}</h3>
+
+      {pack.has_package ? (
+        <>
+          <p>
+            <strong>{t('package.left', { left: pack.left, total: pack.total })}</strong>
+          </p>
+          <span className="hint">{t('package.detail', { used: pack.used, planned: pack.planned })}</span>
+          {pack.overdrawn > 0 && <span className="alert">{t('package.overdrawn', { n: pack.overdrawn })}</span>}
+
+          {staff &&
+            pack.packages.map((item) => (
+              <div className="row row-between" key={item.id}>
+                <span className="hint">
+                  {item.lessons} зан. с {formatShortDay(item.starts_on)}
+                  {item.note ? ` · ${item.note}` : ''}
+                </span>
+                <button
+                  className="button-quiet"
+                  type="button"
+                  disabled={pending}
+                  onClick={() =>
+                    void run(async () => {
+                      await removePackage(item.id)
+                      onChanged()
+                    })
+                  }
+                >
+                  Удалить
+                </button>
+              </div>
+            ))}
+        </>
+      ) : (
+        <span className="hint">{t('package.none')}</span>
+      )}
+
+      {staff && !open && (
+        <button className="button-quiet" type="button" onClick={() => setOpen(true)}>
+          Добавить абонемент
+        </button>
+      )}
+
+      {staff && open && (
+        <form
+          className="stack"
+          onSubmit={(event) => {
+            event.preventDefault()
+            void run(async () => {
+              await addPackage(studentId, {
+                lessons: Number(lessons),
+                amount: amount.trim() ? Number(amount) : undefined,
+              })
+              setOpen(false)
+              setAmount('')
+              onChanged()
+            })
+          }}
+        >
+          <TextField label="Сколько занятий" type="number" min={1} max={100} value={lessons} onChange={setLessons} required />
+          <TextField label="Оплачено, ₽ (необязательно)" type="number" min={1} value={amount} onChange={setAmount} />
+          <p className="hint">
+            Постоянное время ученика заполнится занятиями, пока не закончится абонемент. Отменённые занятия
+            возвращаются в остаток.
+          </p>
+          <button className="button" type="submit" disabled={pending || !validLessons || !validAmount}>
+            {pending ? 'Сохраняем…' : 'Добавить'}
+          </button>
+          <button className="button-quiet" type="button" onClick={() => setOpen(false)}>
+            Отмена
+          </button>
+        </form>
+      )}
+
+      {error && (
+        <p className="alert" role="alert">
+          {error}
+        </p>
+      )}
+    </div>
   )
 }

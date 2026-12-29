@@ -1,7 +1,8 @@
-import { getMyHomework, setHomeworkDone } from '../api/learning'
+import { getMyHomework } from '../api/learning'
 import { addDays, formatShortDay, timeOf, toDateKey } from '../dates'
 import { useLoad } from '../hooks/useLoad'
-import { useSubmit } from '../hooks/useSubmit'
+import { HomeworkDoneControl } from '../components/HomeworkDoneControl'
+import { PhotoGallery } from '../components/PhotoGallery'
 import { studentName } from '../roles'
 import type { HomeworkParent } from '../types'
 
@@ -9,7 +10,6 @@ import type { HomeworkParent } from '../types'
 export function HomeworkScreen() {
   const today = toDateKey(new Date())
   const homework = useLoad(() => getMyHomework(addDays(today, -30), addDays(today, 30)), today)
-  const { pending, error, run } = useSubmit()
 
   const items = homework.data ?? []
   const open = items.filter((item) => !item.done)
@@ -17,13 +17,6 @@ export function HomeworkScreen() {
 
   // Имя ребёнка показываем, только если детей несколько.
   const manyChildren = new Set(items.map((item) => item.student.id)).size > 1
-
-  function toggle(item: HomeworkParent) {
-    void run(async () => {
-      await setHomeworkDone(item.id, item.student.id, !item.done)
-      homework.reload()
-    })
-  }
 
   function renderItem(item: HomeworkParent) {
     return (
@@ -42,16 +35,15 @@ export function HomeworkScreen() {
 
         {item.due_date && <span className="hint">Сдать до {formatShortDay(item.due_date)}</span>}
 
-        <div className="booking-actions">
-          <button
-            className={item.done ? 'button-quiet' : 'button button-small'}
-            type="button"
-            disabled={pending}
-            onClick={() => toggle(item)}
-          >
-            {item.done ? 'Вернуть в работу' : 'Отметить «сделано»'}
-          </button>
-        </div>
+        <PhotoGallery photos={item.photos} />
+
+        <HomeworkDoneControl
+          homeworkId={item.id}
+          studentId={item.student.id}
+          done={item.done}
+          answerPhotos={item.answer_photos}
+          onChanged={homework.reload}
+        />
       </article>
     )
   }
@@ -64,9 +56,9 @@ export function HomeworkScreen() {
         <p className="lead">Домашние задания, которые учитель выдал после занятий.</p>
       </header>
 
-      {(homework.error || error) && (
+      {homework.error && (
         <p className="alert" role="alert">
-          {homework.error ?? error}
+          {homework.error}
         </p>
       )}
 

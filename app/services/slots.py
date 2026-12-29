@@ -32,6 +32,8 @@ class SlotTemplate:
     end: time
     capacity: int
     title: str | None = None
+    # Шаблон действует с этой даты (включительно). None: с начала времён.
+    valid_from: date | None = None
 
 
 @dataclass(frozen=True)
@@ -125,6 +127,9 @@ def build_occurrences(
     while day <= last_day:
         if day not in days_off:
             for template in by_weekday.get(day.weekday(), []):
+                if template.valid_from is not None and day < template.valid_from:
+                    continue
+
                 start = datetime.combine(day, template.start)
 
                 result[start] = Occurrence(

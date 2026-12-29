@@ -11,6 +11,7 @@ export const createHomework = (data: {
   student_id: number | null
   text: string
   due_date?: string
+  photos?: string[]
 }) => api<HomeworkStaff>('/homework', { method: 'POST', body: data })
 
 export const deleteHomework = (id: number) => api<void>(`/homework/${id}`, { method: 'DELETE' })
@@ -20,10 +21,10 @@ export const deleteHomework = (id: number) => api<void>(`/homework/${id}`, { met
 export const getMyHomework = (from: string, to: string) =>
   api<HomeworkParent[]>(`/my/homework?from=${from}&to=${to}`)
 
-export const setHomeworkDone = (id: number, studentId: number, done: boolean) =>
+export const setHomeworkDone = (id: number, studentId: number, done: boolean, photos?: string[]) =>
   api<void>(`/my/homework/${id}/done`, {
     method: 'PUT',
-    body: { student_id: studentId, done },
+    body: photos ? { student_id: studentId, done, photos } : { student_id: studentId, done },
   })
 
 // --- страница ученика ---

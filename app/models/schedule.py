@@ -41,6 +41,9 @@ class ScheduleSlot(Base):
 
     title: Mapped[str | None] = mapped_column(String(100), nullable=True)
 
+    # С какой даты шаблон создаёт занятия. Прошлое не «дорисовывается».
+    valid_from: Mapped[date | None] = mapped_column(Date, nullable=True)
+
 
 class DayOff(Base):
     __tablename__ = "days_off"
@@ -217,6 +220,32 @@ class Payment(Base):
     )
 
     amount: Mapped[int] = mapped_column()
+
+    note: Mapped[str | None] = mapped_column(String(200), nullable=True)
+
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+class Package(Base):
+    """Абонемент: ученик купил N занятий. Деньги вносятся отдельно в оплаты."""
+
+    __tablename__ = "packages"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+
+    workspace_id: Mapped[int] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"),
+        index=True,
+    )
+
+    student_id: Mapped[int] = mapped_column(
+        ForeignKey("students.id", ondelete="CASCADE"),
+        index=True,
+    )
+
+    lessons: Mapped[int] = mapped_column()
+
+    starts_on: Mapped[date] = mapped_column(Date)
 
     note: Mapped[str | None] = mapped_column(String(200), nullable=True)
 

@@ -1,4 +1,4 @@
-import type { Availability, Booking, BookingStatus, DayOff, Enrollment, Lesson, SlotTemplate } from '../types'
+import type { Availability, Booking, BookingStatus, DayOff, Enrollment, Lesson, PackageSummary, SlotTemplate } from '../types'
 import { api } from './client'
 
 /** Свободные места видны без входа. slug: код учителя из его ссылки. */
@@ -30,6 +30,9 @@ export const patchLesson = (data: {
   capacity?: number
   title?: string
 }) => api<Lesson>('/schedule/lessons', { method: 'PATCH', body: data })
+
+export const moveLesson = (data: { start: string; new_start: string; new_end: string }) =>
+  api<Lesson>('/schedule/lessons/move', { method: 'POST', body: data })
 
 export const getSlots = () => api<SlotTemplate[]>('/schedule/slots')
 
@@ -65,3 +68,10 @@ export const addPayment = (studentId: number, data: { amount: number; note?: str
   api<{ id: number }>(`/students/${studentId}/payments`, { method: 'POST', body: data })
 
 export const removePayment = (id: number) => api<void>(`/payments/${id}`, { method: 'DELETE' })
+
+// --- абонементы ---
+
+export const addPackage = (studentId: number, data: { lessons: number; amount?: number; note?: string }) =>
+  api<PackageSummary>(`/students/${studentId}/packages`, { method: 'POST', body: data })
+
+export const removePackage = (id: number) => api<void>(`/packages/${id}`, { method: 'DELETE' })

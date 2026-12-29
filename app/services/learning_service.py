@@ -96,17 +96,21 @@ class LearningService:
             for hw in homeworks
         }
 
-    async def _done_pairs(self, homework_ids: list[int]) -> set[tuple[int, int]]:
+    async def _done_rows(self, homework_ids: list[int]) -> dict[tuple[int, int], list[str]]:
+        """Кто сделал: (задание, ученик) -> фото работы."""
         if not homework_ids:
-            return set()
+            return {}
 
         result = await self.session.execute(
-            select(HomeworkDone.homework_id, HomeworkDone.student_id).where(
+            select(HomeworkDone.homework_id, HomeworkDone.student_id, HomeworkDone.photos).where(
                 HomeworkDone.homework_id.in_(homework_ids)
             )
         )
 
-        return {(homework_id, student_id) for homework_id, student_id in result.all()}
+        return {(homework_id, student_id): list(photos or []) for homework_id, student_id, photos in result.all()}
+
+    async def _done_pairs(self, homework_ids: list[int]) -> set[tuple[int, int]]:
+        return set(await self._done_rows(homework_ids))
 
     async def _homework_in_range(self, first_day: date, last_day: date) -> list[Homework]:
         result = await self.session.execute(
@@ -126,7 +130,7 @@ class LearningService:
 
     async def _staff_read(self, homeworks: list[Homework]) -> list[HomeworkStaffRead]:
         recipients = await self._recipients(homeworks)
-        done = await self._done_pairs([hw.id for hw in homeworks])
+        done = await self._done_rows([hw.id for hw in homeworks])
 
         return [
             HomeworkStaffRead(
@@ -137,8 +141,13 @@ class LearningService:
                 text=hw.text,
                 due_date=hw.due_date,
                 student=_brief(hw.student) if hw.student else None,
+                photos=list(hw.photos or []),
                 recipients=[
-                    Recipient(student=_brief(student), done=(hw.id, student.id) in done)
+                    Recipient(
+                        student=_brief(student),
+                        done=(hw.id, student.id) in done,
+                        answer_photos=done.get((hw.id, student.id), []),
+                    )
                     for student in recipients[hw.id]
                 ],
             )
@@ -177,6 +186,7 @@ class LearningService:
             student_id=data.student_id,
             text=data.text.strip(),
             due_date=data.due_date,
+            photos=data.photos,
             created_by_id=staff.id,
         )
 
@@ -229,7 +239,7 @@ class LearningService:
             if hw.student_id is None or hw.student_id in linked
         ]
         recipients = await self._recipients(homeworks)
-        done = await self._done_pairs([hw.id for hw in homeworks])
+        done = await self._done_rows([hw.id for hw in homeworks])
 
         return [
             HomeworkParentRead(
@@ -240,13 +250,22 @@ class LearningService:
                 due_date=hw.due_date,
                 student=_brief(student),
                 done=(hw.id, student.id) in done,
+                photos=list(hw.photos or []),
+                answer_photos=done.get((hw.id, student.id), []),
             )
             for hw in homeworks
             for student in recipients[hw.id]
             if student.id in linked
         ]
 
-    async def set_done(self, parent: User, homework_id: int, student_id: int, done: bool) -> None:
+    async def set_done(
+        self,
+        parent: User,
+        homework_id: int,
+        student_id: int,
+        done: bool,
+        photos: list[str] | None = None,
+    ) -> None:
         if student_id not in await self._linked_student_ids(parent):
             raise _error(status.HTTP_403_FORBIDDEN, "Student is not linked")
 
@@ -267,8 +286,15 @@ class LearningService:
 
         if done and existing is None:
             self.session.add(
-                HomeworkDone(homework_id=homework_id, student_id=student_id, marked_by_id=parent.id)
+                HomeworkDone(
+                    homework_id=homework_id,
+                    student_id=student_id,
+                    marked_by_id=parent.id,
+                    photos=photos or [],
+                )
             )
+        elif done and existing is not None and photos is not None:
+            existing.photos = photos
         elif not done and existing is not None:
             await self.session.delete(existing)
 
@@ -328,7 +354,7 @@ class LearningService:
             )
             homeworks = list(result.scalars().unique())
 
-        done = await self._done_pairs([hw.id for hw in homeworks])
+        done = await self._done_rows([hw.id for hw in homeworks])
 
         return StudentOverview(
             student=_brief(student),
@@ -343,6 +369,8 @@ class LearningService:
                     text=hw.text,
                     due_date=hw.due_date,
                     done=(hw.id, student_id) in done,
+                    photos=list(hw.photos or []),
+                    answer_photos=done.get((hw.id, student_id), []),
                     group=hw.student_id is None,
                 )
                 for hw in homeworks
@@ -356,6 +384,7 @@ class LearningService:
             payments=[
                 PaymentRead(id=p.id, amount=p.amount, note=p.note, created_at=p.created_at) for p in payments
             ],
+            package=await PaymentService(self.session, self.ws).package_summary(student_id),
         )
 
     # --- переписка по ученику ---

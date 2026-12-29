@@ -4,6 +4,8 @@ import { formatShortDay } from '../dates'
 import { useSubmit } from '../hooks/useSubmit'
 import { studentName } from '../roles'
 import type { HomeworkStaff, Lesson } from '../types'
+import { PhotoGallery } from './PhotoGallery'
+import { PhotoPicker } from './PhotoPicker'
 import { TextArea } from './TextArea'
 import { TextField } from './TextField'
 
@@ -75,6 +77,8 @@ function HomeworkItem({ item, onChanged }: { item: HomeworkStaff; onChanged(): v
 
       <p>{item.text}</p>
 
+      <PhotoGallery photos={item.photos} />
+
       {item.due_date && <span className="hint">Сдать до {formatShortDay(item.due_date)}</span>}
 
       <span className="hint">
@@ -85,6 +89,10 @@ function HomeworkItem({ item, onChanged }: { item: HomeworkStaff; onChanged(): v
         <span key={recipient.student.id} className={recipient.done ? 'done-mark' : 'hint'}>
           {recipient.done ? '✓' : '○'} {studentName(recipient.student)}
         </span>
+      ))}
+
+      {item.recipients.map((recipient) => (
+        <PhotoGallery key={`a-${recipient.student.id}`} photos={recipient.answer_photos} />
       ))}
 
       {error && (
@@ -133,6 +141,7 @@ function HomeworkForm({
   const [text, setText] = useState('')
   const [dueDate, setDueDate] = useState('')
   const [target, setTarget] = useState(WHOLE_LESSON)
+  const [photos, setPhotos] = useState<string[]>([])
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault()
@@ -143,6 +152,7 @@ function HomeworkForm({
         student_id: target === WHOLE_LESSON ? null : Number(target),
         text: text.trim(),
         due_date: dueDate || undefined,
+        photos,
       })
       onDone()
     })
@@ -169,6 +179,7 @@ function HomeworkForm({
       </div>
 
       <TextField label="Сдать до (необязательно)" type="date" value={dueDate} onChange={setDueDate} />
+      <PhotoPicker photos={photos} onChange={setPhotos} />
 
       {error && (
         <p className="alert" role="alert">

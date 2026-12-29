@@ -10,7 +10,11 @@ from app.api.routers.materials import router as materials_router
 from app.api.routers.reviews import router as reviews_router
 from app.api.routers.workspaces import router as workspaces_router
 from app.api.dependencies.logging import (logging_middleware,)
+from sqlalchemy import text
+
 from app.core.config import settings
+from app.core.redis import redis
+from app.database.db import engine
 from app.core.exceptions import (global_exception_handler,)
 
 
@@ -43,3 +47,19 @@ async def root():
     return {
         "status": "OK",
     }
+
+
+@app.get("/health")
+async def health():
+    """Для мониторинга и docker: отвечает 200, только если живы база и Redis."""
+    from fastapi import HTTPException
+
+    try:
+        async with engine.connect() as connection:
+            await connection.execute(text("SELECT 1"))
+
+        await redis.ping()
+    except Exception:
+        raise HTTPException(status_code=503, detail="unhealthy")
+
+    return {"status": "ok"}
