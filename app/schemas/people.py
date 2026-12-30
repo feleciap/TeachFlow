@@ -27,6 +27,7 @@ class ParentBrief(BaseModel):
     id: int
     name: str
     contact: str | None
+    relation: str = "parent"
 
 
 class StudentRead(BaseModel):
@@ -48,6 +49,7 @@ class StudentBrief(BaseModel):
 class InviteRead(BaseModel):
     token: str
     kind: str
+    relation: str = "parent"
     expires_at: datetime
     bot_link: str | None
     web_link: str | None
@@ -57,6 +59,7 @@ class InvitePreview(BaseModel):
     kind: str
     student_name: str | None
     workspace_name: str
+    relation: str = "parent"
 
 
 class InviteAccepted(BaseModel):
@@ -91,6 +94,8 @@ class MyRequestRead(BaseModel):
 class MyStudentsRead(BaseModel):
     students: list[StudentBrief]
     requests: list[MyRequestRead]
+    # Вошёл как ребёнок: расписание, домашка и материалы видит, а записывать и платить может только родитель.
+    child_only: bool = False
 
 
 class TeamMember(BaseModel):

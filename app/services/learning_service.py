@@ -50,6 +50,20 @@ class LearningService:
 
     # --- общее ---
 
+    async def parent_student_ids(self, user: User) -> set[int]:
+        """Ученики, к которым человек привязан именно как родитель (полные права)."""
+        result = await self.session.execute(
+            select(ParentLink.student_id).where(
+                ParentLink.workspace_id == self.ws,
+                ParentLink.parent_id == user.id,
+                ParentLink.status == LinkStatus.APPROVED.value,
+                ParentLink.relation == "parent",
+                ParentLink.student_id.is_not(None),
+            )
+        )
+
+        return {student_id for student_id in result.scalars() if student_id is not None}
+
     async def _linked_student_ids(self, parent: User) -> set[int]:
         result = await self.session.execute(
             select(ParentLink.student_id).where(
@@ -309,6 +323,7 @@ class LearningService:
     async def overview(self, user: User, staff: bool, student_id: int) -> StudentOverview:
         """Занятия, задания и оплата одного ученика. Доступ: сотрудники и привязанные родители."""
         await self._check_thread_access(user, staff, student_id)
+        limited = not staff and student_id not in await self.parent_student_ids(user)
 
         # Постоянное время ученика: дописываем записи на ближайшие недели.
         await ScheduleService(self.session, self.ws).extend_enrollments()
@@ -360,7 +375,7 @@ class LearningService:
             student=_brief(student),
             birth_year=student.birth_year,
             staff_note=student.staff_note if staff else None,
-            lessons=[to_booking_read(b, staff) for b in bookings],
+            lessons=[to_booking_read(b, staff, hide_money=limited) for b in bookings],
             homework=[
                 StudentHomework(
                     id=hw.id,
@@ -375,15 +390,16 @@ class LearningService:
                 )
                 for hw in homeworks
             ],
-            unpaid_total=money.debt,
-            unpaid_count=money.unpaid_count,
-            charged=money.charged,
-            paid_total=money.paid_total,
-            debt=money.debt,
-            credit=money.credit,
-            payments=[
-                PaymentRead(id=p.id, amount=p.amount, note=p.note, created_at=p.created_at) for p in payments
-            ],
+            unpaid_total=0 if limited else money.debt,
+            unpaid_count=0 if limited else money.unpaid_count,
+            charged=0 if limited else money.charged,
+            paid_total=0 if limited else money.paid_total,
+            debt=0 if limited else money.debt,
+            credit=0 if limited else money.credit,
+            limited=limited,
+            payments=[]
+            if limited
+            else [PaymentRead(id=p.id, amount=p.amount, note=p.note, created_at=p.created_at) for p in payments],
             package=await PaymentService(self.session, self.ws).package_summary(student_id),
         )
 
@@ -458,6 +474,9 @@ class LearningService:
 
     async def post_message(self, user: User, staff: bool, student_id: int, text: str) -> MessageRead:
         await self._check_thread_access(user, staff, student_id)
+
+        if not staff and student_id not in await self.parent_student_ids(user):
+            raise _error(status.HTTP_403_FORBIDDEN, "Only a parent can do this")
 
         message = StudentMessage(workspace_id=self.ws, student_id=student_id, author_id=user.id, text=text.strip())
 

@@ -34,7 +34,7 @@ class InviteService:
 
         return invite
 
-    async def preview(self, token: str) -> tuple[str, str | None, str]:
+    async def preview(self, token: str) -> tuple[str, str | None, str, str]:
         """Вид приглашения: тип, имя ученика (только имя) и название пространства."""
         invite = await self._valid_invite(token, lock=False)
         workspace = await self.session.get(Workspace, invite.workspace_id)
@@ -46,7 +46,7 @@ class InviteService:
             # Только имя, без фамилии: ссылка может попасть не в те руки.
             student_name = student.first_name if student else None
 
-        return invite.kind, student_name, workspace.name if workspace else ""
+        return invite.kind, student_name, workspace.name if workspace else "", invite.relation
 
     async def accept(self, user: User, token: str) -> tuple[Membership, str, StudentBrief | None]:
         invite = await self._valid_invite(token, lock=True)
@@ -90,10 +90,15 @@ class InviteService:
                     parent_id=user.id,
                     student_id=student.id,
                     status=LinkStatus.APPROVED.value,
+                    relation=invite.relation,
                 )
             )
         else:
             existing.status = LinkStatus.APPROVED.value
+
+            # Права родителя не отнимаем: ссылка ребёнка только добавляет доступ, а ссылка родителя расширяет его.
+            if invite.relation == "parent":
+                existing.relation = "parent"
 
         invite.uses += 1
         await self.session.commit()

@@ -27,7 +27,7 @@ function Authenticated() {
   } else if (joinSlug) {
     content = <JoinScreen slug={joinSlug} onDone={() => setJoinSlug(null)} />
   } else if (workspaces.length === 0) {
-    content = <WorkspaceSetup />
+    content = <WorkspaceSetup onInvite={setInviteToken} />
   } else {
     content = <AppShell />
   }

@@ -18,6 +18,7 @@ import { useLoad } from '../hooks/useLoad'
 import { useSubmit } from '../hooks/useSubmit'
 import { useI18n } from '../i18n/useI18n'
 import { useOptionalWorkspace } from '../workspace/useWorkspace'
+import { getMyStudents } from '../api/people'
 
 /** Отзывы о учителе. Читать может любой гость, писать родитель, а учитель добавляет отзывы с других площадок. */
 export function ReviewsScreen({ slug }: { slug?: string }) {
@@ -137,11 +138,14 @@ function ParentReviewForm({ onSaved }: { onSaved(): void }) {
   const { t } = useI18n()
   const workspace = useOptionalWorkspace()
   const mine = useLoad(getMyReview, 'my-review')
+  const students = useLoad(getMyStudents, 'review-students')
   const { pending, error, run } = useSubmit()
   const [draft, setDraft] = useState<{ rating: number; text: string; photos: string[] } | null>(null)
 
   // Не родитель в этом пространстве (например, учитель в чужом): форму не показываем.
   if (workspace && workspace.isStaff) return null
+  // Ученик (ребёнок) отзывы не пишет, это делает родитель.
+  if (students.data?.child_only) return null
 
   const existing = mine.data
   const form = draft ?? {

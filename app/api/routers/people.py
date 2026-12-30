@@ -1,3 +1,5 @@
+from typing import Literal
+
 from fastapi import APIRouter, Depends, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -60,10 +62,11 @@ async def update_student(
 @router.post("/students/{student_id}/invites", response_model=InviteRead, status_code=status.HTTP_201_CREATED)
 async def create_parent_invite(
     student_id: int,
+    relation: Literal["parent", "child"] = "parent",
     ctx: Ctx = Depends(require_staff),
     db: AsyncSession = Depends(get_db),
 ):
-    return await PeopleService(db, ctx.workspace_id).create_parent_invite(ctx.user, student_id)
+    return await PeopleService(db, ctx.workspace_id).create_parent_invite(ctx.user, student_id, relation)
 
 
 @router.delete("/students/{student_id}/parents/{link_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -112,10 +115,12 @@ async def my_students(
     ctx: Ctx = Depends(require_role(UserRole.PARENT)),
     db: AsyncSession = Depends(get_db),
 ):
-    students, requests = await PeopleService(db, ctx.workspace_id).my_students(ctx.user)
+    people = PeopleService(db, ctx.workspace_id)
+    students, requests = await people.my_students(ctx.user)
 
     return MyStudentsRead(
         students=students,
+        child_only=await people.child_only(ctx.user),
         requests=[
             MyRequestRead(id=link.id, requested_name=link.requested_name, status=link.status)
             for link in requests
@@ -147,9 +152,9 @@ async def cancel_my_request(
 
 @router.get("/invites/{token}", response_model=InvitePreview)
 async def preview_invite(token: str, db: AsyncSession = Depends(get_db)):
-    kind, student_name, workspace_name = await InviteService(db).preview(token)
+    kind, student_name, workspace_name, relation = await InviteService(db).preview(token)
 
-    return InvitePreview(kind=kind, student_name=student_name, workspace_name=workspace_name)
+    return InvitePreview(kind=kind, student_name=student_name, workspace_name=workspace_name, relation=relation)
 
 
 @router.post("/invites/{token}/accept", response_model=InviteAccepted)

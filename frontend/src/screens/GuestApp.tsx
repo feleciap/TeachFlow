@@ -3,7 +3,7 @@ import { useAuth } from '../auth/useAuth'
 import { TextField } from '../components/TextField'
 import { TopBar } from '../components/TopBar'
 import { useI18n } from '../i18n/useI18n'
-import { getPendingInvite, getPendingJoin, parseJoinSlug, setPendingJoin } from '../invite'
+import { getPendingInvite, getPendingJoin, parseLink, setPendingInvite, setPendingJoin } from '../invite'
 import { LoginScreen } from './LoginScreen'
 import { ParentHome } from './ParentHome'
 
@@ -30,7 +30,7 @@ export function GuestApp() {
 
   // Без ссылки учителя показывать нечего: расписание у каждого учителя своё.
   if (!slug) {
-    const parsed = parseJoinSlug(pasted)
+    const parsed = parseLink(pasted)
 
     return (
       <>
@@ -49,15 +49,23 @@ export function GuestApp() {
               onChange={setPasted}
               placeholder={t('guest.linkPlaceholder')}
             />
+            {pasted.trim() !== '' && parsed === null && <p className="hint">{t('guest.linkInvalid')}</p>}
             <button
               className="button"
               type="button"
               disabled={parsed === null}
               onClick={() => {
-                if (parsed) {
-                  setPendingJoin(parsed)
-                  setSlug(parsed)
+                if (!parsed) return
+
+                if (parsed.type === 'invite') {
+                  // Личное приглашение принимает вошедший человек: сначала вход.
+                  setPendingInvite(parsed.token)
+                  setView('login')
+                  return
                 }
+
+                setPendingJoin(parsed.slug)
+                setSlug(parsed.slug)
               }}
             >
               {t('guest.openPage')}

@@ -86,7 +86,7 @@ class ReviewService:
 
     async def write(self, user: User, data: ReviewWrite) -> ReviewRead:
         # Писать могут родители, которых учитель уже подтвердил: так отзывы остаются настоящими.
-        if not await LearningService(self.session, self.ws)._linked_student_ids(user):
+        if not await LearningService(self.session, self.ws).parent_student_ids(user):
             raise _error(status.HTTP_403_FORBIDDEN, "Only parents of students can review")
 
         review = await self._own(user)

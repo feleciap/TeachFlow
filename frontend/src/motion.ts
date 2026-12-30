@@ -28,3 +28,38 @@ export function drawLine(path: SVGPathElement | null): void {
     ease: 'inOutQuad',
   })
 }
+
+/** Экран плавно «выезжает» при переходе. */
+export function fadeIn(target: Element | null): void {
+  if (!target || reduced()) return
+
+  animate(target, {
+    opacity: [0, 1],
+    translateY: [10, 0],
+    duration: 280,
+    ease: 'outQuad',
+  })
+}
+
+/** Галочка «выскакивает» с лёгкой пружинкой: награда за сделанное. */
+export function popIn(target: Element | null): void {
+  if (!target || reduced()) return
+
+  animate(target, {
+    scale: [0.4, 1],
+    opacity: [0, 1],
+    duration: 600,
+    ease: 'outElastic(1, .6)',
+  })
+}
+
+/** Короткое «подмигивание» элемента, когда значение изменилось (оплата, остаток абонемента). */
+export function pulse(target: Element | null): void {
+  if (!target || reduced()) return
+
+  animate(target, {
+    scale: [1, 1.06, 1],
+    duration: 450,
+    ease: 'inOutQuad',
+  })
+}

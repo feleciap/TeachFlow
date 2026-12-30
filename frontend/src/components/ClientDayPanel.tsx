@@ -16,6 +16,8 @@ interface ClientDayPanelProps {
   onLogin?: () => void
   onBook(start: string, studentId: number, note: string): Promise<void>
   onStatus(id: number, status: BookingStatus): Promise<void>
+  /** Ребёнок: видит свои занятия, но не записывается и не отменяет. */
+  readOnly?: boolean
 }
 
 function slotLabel(slot: PublicSlot): string {
@@ -33,6 +35,7 @@ export function ClientDayPanel({
   onLogin,
   onBook,
   onStatus,
+  readOnly = false,
 }: ClientDayPanelProps) {
   const { t } = useI18n()
   const [picked, setPicked] = useState<string | null>(null)
@@ -49,12 +52,12 @@ export function ClientDayPanel({
         <div className="stack">
           <h3>{t('day.yourBookings')}</h3>
           {bookings.map((booking) => (
-            <BookingCard key={booking.id} booking={booking} actor="parent" onStatus={onStatus} />
+            <BookingCard key={booking.id} booking={booking} actor={readOnly ? 'viewer' : 'parent'} onStatus={onStatus} />
           ))}
         </div>
       )}
 
-      {!loading && (
+      {!loading && !readOnly && (
         <div className="stack">
           <h3>{t('day.freeTime')}</h3>
 
@@ -81,7 +84,7 @@ export function ClientDayPanel({
         </div>
       )}
 
-      {signedIn && pickedSlot && (
+      {signedIn && !readOnly && pickedSlot && (
         <BookingForm
           key={pickedSlot.start}
           label={slotLabel(pickedSlot)}

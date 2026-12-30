@@ -37,6 +37,7 @@ def _parent_brief(link: ParentLink) -> ParentBrief:
         id=link.parent.id,
         name=display_name(link.parent),
         contact=contact_of(link.parent),
+        relation=link.relation,
     )
 
 
@@ -57,6 +58,7 @@ def _to_invite_read(invite: Invite) -> InviteRead:
     return InviteRead(
         token=invite.token,
         kind=invite.kind,
+        relation=invite.relation,
         expires_at=invite.expires_at,
         bot_link=bot_link,
         web_link=web_link,
@@ -171,6 +173,7 @@ class PeopleService:
         created_by: int,
         student_id: int | None,
         max_uses: int,
+        relation: str = "parent",
     ) -> InviteRead:
         invite = Invite(
             workspace_id=self.ws,
@@ -180,6 +183,7 @@ class PeopleService:
             created_by=created_by,
             expires_at=utc_now() + timedelta(days=settings.INVITE_TTL_DAYS),
             max_uses=max_uses,
+            relation=relation,
         )
 
         self.session.add(invite)
@@ -190,14 +194,35 @@ class PeopleService:
     async def create_assistant_invite(self, owner: User) -> InviteRead:
         return await self._create_invite(InviteKind.ASSISTANT.value, owner.id, None, 1)
 
-    async def create_parent_invite(self, staff: User, student_id: int) -> InviteRead:
+    async def create_parent_invite(self, staff: User, student_id: int, relation: str = "parent") -> InviteRead:
         await self._student(student_id)
 
-        return await self._create_invite(InviteKind.PARENT.value, staff.id, student_id, 20)
+        # Ссылка для самого ребёнка действует недолго и не так много раз.
+        return await self._create_invite(
+            InviteKind.PARENT.value,
+            staff.id,
+            student_id,
+            20 if relation == "parent" else 5,
+            relation,
+        )
 
     # --- запросы родителей ---
 
     async def create_request(self, parent: User, child_name: str) -> ParentLink:
+        links = (
+            await self.session.execute(
+                select(ParentLink.relation).where(
+                    ParentLink.workspace_id == self.ws,
+                    ParentLink.parent_id == parent.id,
+                    ParentLink.status == LinkStatus.APPROVED.value,
+                )
+            )
+        ).scalars().all()
+
+        # Тот, кто вошёл как ребёнок, сам учеников не добавляет.
+        if links and "parent" not in links:
+            raise _error(status.HTTP_403_FORBIDDEN, "Only a parent can do this")
+
         open_count = await self.session.scalar(
             select(func.count()).select_from(ParentLink).where(
                 ParentLink.workspace_id == self.ws,
@@ -246,6 +271,19 @@ class PeopleService:
         ]
 
         return students, requests
+
+    async def child_only(self, user: User) -> bool:
+        relations = (
+            await self.session.execute(
+                select(ParentLink.relation).where(
+                    ParentLink.workspace_id == self.ws,
+                    ParentLink.parent_id == user.id,
+                    ParentLink.status == LinkStatus.APPROVED.value,
+                )
+            )
+        ).scalars().all()
+
+        return bool(relations) and "parent" not in relations
 
     async def cancel_request(self, parent: User, link_id: int) -> None:
         link = await self.session.get(ParentLink, link_id)

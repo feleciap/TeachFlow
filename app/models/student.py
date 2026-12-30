@@ -75,6 +75,9 @@ class ParentLink(Base):
 
     status: Mapped[str] = mapped_column(String(20), default=LinkStatus.PENDING.value)
 
+    # parent: полные права. child: сам ребёнок: видит ту же страницу, но без денег и без записи/отмены занятий.
+    relation: Mapped[str] = mapped_column(String(10), default="parent", server_default="parent")
+
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
     parent: Mapped[User] = relationship(User, lazy="joined")

@@ -54,6 +54,13 @@ export function InviteScreen({ token, onDone }: { token: string; onDone(): void 
         <section className="card stack">
           {kind === 'assistant' ? (
             <p>{t('invite.assistant', { name: preview.data.workspace_name })}</p>
+          ) : preview.data.relation === 'child' ? (
+            <p>
+              {t('invite.studentSelf', {
+                name: preview.data.workspace_name,
+                student: preview.data.student_name ?? '',
+              })}
+            </p>
           ) : (
             <p>
               {t('invite.parent', {
@@ -82,7 +89,9 @@ export function InviteScreen({ token, onDone }: { token: string; onDone(): void 
                   message:
                     result.kind === 'assistant'
                       ? t('invite.doneAssistant', { name: result.workspace.name })
-                      : t('invite.doneParent', { student: result.student?.first_name ?? t('invite.child') }),
+                      : preview.data?.relation === 'child'
+                        ? t('invite.doneStudent', { student: result.student?.first_name ?? t('invite.child') })
+                        : t('invite.doneParent', { student: result.student?.first_name ?? t('invite.child') }),
                 })
               })
             }

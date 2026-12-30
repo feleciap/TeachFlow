@@ -108,3 +108,5 @@ class StudentOverview(BaseModel):
     credit: int = 0
     payments: list[PaymentRead] = []
     package: PackageSummary = PackageSummary()
+    # Ребёнок видит страницу без денег: учитель и родитель видят всё.
+    limited: bool = False

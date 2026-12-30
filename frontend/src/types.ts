@@ -58,6 +58,8 @@ export interface ParentBrief {
   id: number
   name: string
   contact: string | null
+  /** parent: родитель, child: сам ребёнок. */
+  relation: 'parent' | 'child'
 }
 
 export interface Student extends StudentBrief {
@@ -83,6 +85,7 @@ export interface MyRequest {
 export interface MyStudents {
   students: StudentBrief[]
   requests: MyRequest[]
+  child_only: boolean
 }
 
 export interface Invite {
@@ -97,6 +100,7 @@ export interface InvitePreview {
   kind: 'assistant' | 'parent'
   student_name: string | null
   workspace_name: string
+  relation: 'parent' | 'child'
 }
 
 export interface TeamMember {
@@ -246,6 +250,8 @@ export interface StudentOverview {
   credit: number
   payments: PaymentRecord[]
   package: PackageSummary
+  /** true: ребёнок, деньги скрыты. */
+  limited: boolean
 }
 
 export interface PackageRecord {

@@ -63,7 +63,7 @@ def _day_start(day: date) -> datetime:
     return datetime.combine(day, time.min)
 
 
-def to_booking_read(booking: Booking, for_staff: bool) -> BookingRead:
+def to_booking_read(booking: Booking, for_staff: bool, hide_money: bool = False) -> BookingRead:
     student = booking.student
 
     return BookingRead(
@@ -75,8 +75,8 @@ def to_booking_read(booking: Booking, for_staff: bool) -> BookingRead:
         student=StudentBrief(id=student.id, first_name=student.first_name, last_name=student.last_name),
         note=booking.note,
         booked_by=display_name(booking.booked_by) if for_staff and booking.booked_by else None,
-        price=booking.price,
-        paid=booking.paid,
+        price=None if hide_money else booking.price,
+        paid=False if hide_money else booking.paid,
     )
 
 
@@ -751,6 +751,19 @@ class ScheduleService:
 
     # --- записи ---
 
+    async def _parent_student_ids(self, user: User) -> set[int]:
+        result = await self.session.execute(
+            select(ParentLink.student_id).where(
+                ParentLink.workspace_id == self.ws,
+                ParentLink.parent_id == user.id,
+                ParentLink.status == LinkStatus.APPROVED.value,
+                ParentLink.relation == "parent",
+                ParentLink.student_id.is_not(None),
+            )
+        )
+
+        return {student_id for student_id in result.scalars() if student_id is not None}
+
     async def _linked_student_ids(self, parent: User) -> set[int]:
         result = await self.session.execute(
             select(ParentLink.student_id).where(
@@ -801,8 +814,16 @@ class ScheduleService:
             stmt = stmt.where(Booking.student_id.in_(linked))
 
         result = await self.session.execute(stmt)
+        full_access = None if staff else await self._parent_student_ids(user)
 
-        return [to_booking_read(booking, staff) for booking in result.scalars().unique()]
+        return [
+            to_booking_read(
+                booking,
+                staff,
+                hide_money=full_access is not None and booking.student_id not in full_access,
+            )
+            for booking in result.scalars().unique()
+        ]
 
     async def create_booking(self, user: User, staff: bool, data: BookingCreate) -> BookingRead:
         now = local_now(settings.LOCAL_UTC_OFFSET_MINUTES)
@@ -821,6 +842,9 @@ class ScheduleService:
         if not staff:
             if student.id not in await self._linked_student_ids(user):
                 raise _error(status.HTTP_403_FORBIDDEN, "Student is not linked")
+
+            if student.id not in await self._parent_student_ids(user):
+                raise _error(status.HTTP_403_FORBIDDEN, "Only a parent can do this")
 
             pending = await self.session.scalar(
                 select(func.count())
@@ -923,6 +947,9 @@ class ScheduleService:
             not staff and booking.student_id not in await self._linked_student_ids(user)
         ):
             raise _error(status.HTTP_404_NOT_FOUND, "Booking not found")
+
+        if not staff and booking.student_id not in await self._parent_student_ids(user):
+            raise _error(status.HTTP_403_FORBIDDEN, "Only a parent can do this")
 
         now = local_now(settings.LOCAL_UTC_OFFSET_MINUTES)
 

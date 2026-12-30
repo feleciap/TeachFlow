@@ -94,3 +94,34 @@ export function parseJoinSlug(text: string): string | null {
 
   return /^[a-z0-9-]{3,32}$/.test(candidate) ? candidate : null
 }
+
+export function setPendingInvite(token: string): void {
+  remember(INVITE_KEY, token)
+}
+
+export type ParsedLink = { type: 'invite'; token: string } | { type: 'join'; slug: string }
+
+/**
+ * Понимает всё, что человек может вставить: личное приглашение (ссылка сайта ?invite=…, ссылка бота start=inv_…,
+ * «inv_…» или сам длинный код) или страницу учителя (ссылка /t/имя, ?join=имя, start=w_имя, имя латиницей).
+ * Не поняли: null.
+ */
+export function parseLink(text: string): ParsedLink | null {
+  // Из чата ссылки часто приходят с пробелами, скобками и точкой в конце.
+  const value = text.trim().replace(/^[<("'«]+|[>)"'».,;]+$/g, '')
+
+  if (!value) return null
+
+  const token =
+    /[?&]invite=([A-Za-z0-9_-]{8,64})/.exec(value)?.[1] ??
+    /[?&]start=inv_([A-Za-z0-9_-]{8,64})/.exec(value)?.[1] ??
+    /^inv_([A-Za-z0-9_-]{8,64})$/.exec(value)?.[1] ??
+    // Личный код длинный (около 22 знаков), имя страницы учителя короткое.
+    (/^[A-Za-z0-9_-]{20,64}$/.test(value) ? value : undefined)
+
+  if (token) return { type: 'invite', token }
+
+  const slug = parseJoinSlug(value)
+
+  return slug ? { type: 'join', slug } : null
+}

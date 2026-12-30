@@ -1110,3 +1110,32 @@ select {
   border-radius: 14px;
   box-shadow: var(--shadow);
 }
+
+.done-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--brand-mint);
+  color: #fff;
+  font-weight: 700;
+}
+
+.game-center { text-align: center; align-items: center; }
+.game-question { font-size: 2.4rem; font-weight: 700; color: var(--brand-navy); }
+.game-options { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: 100%; }
+.game-option {
+  font-size: 1.6rem; font-weight: 700; padding: 18px 0; border-radius: 16px;
+  border: 2px solid var(--brand-navy); background: var(--surface, #fff); color: var(--brand-navy); cursor: pointer;
+}
+.game-right { background: var(--brand-mint); border-color: var(--brand-mint); color: #fff; }
+.game-wrong { background: #c0392b; border-color: #c0392b; color: #fff; }
+.game-stars { font-size: 2.6rem; letter-spacing: 6px; }
+.game-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; width: 100%; max-width: 360px; }
+.game-card {
+  aspect-ratio: 1; font-size: 2.4rem; border-radius: 16px; border: 2px solid var(--brand-navy);
+  background: var(--brand-navy); cursor: pointer;
+}
+.game-card-open { background: var(--brand-yellow); border-color: var(--brand-yellow); }

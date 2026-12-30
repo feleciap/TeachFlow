@@ -36,7 +36,7 @@ type View =
       homework: HomeworkStaff[]
       students: StudentBrief[]
     }
-  | { kind: 'client'; slots: Record<string, PublicSlot[]>; bookings: Booking[]; students: StudentBrief[] }
+  | { kind: 'client'; slots: Record<string, PublicSlot[]>; bookings: Booking[]; students: StudentBrief[]; childOnly: boolean }
 
 // Эти статусы на календаре не отмечаем: место снова свободно.
 const HIDDEN_ON_CALENDAR: BookingStatus[] = ['declined', 'cancelled']
@@ -90,6 +90,7 @@ export function ScheduleScreen({
       slots: Object.fromEntries(availability.days.map((day) => [day.date, day.slots])),
       bookings,
       students: mine?.students ?? [],
+      childOnly: mine?.child_only ?? false,
     }
   }, `${from}|${to}|${userId ?? 'guest'}|${staff}|${teacherSlug}`)
 
@@ -182,6 +183,7 @@ export function ScheduleScreen({
               : []
           }
           students={data?.kind === 'client' ? data.students : []}
+          readOnly={data?.kind === 'client' && data.childOnly}
           loading={data === undefined}
           onLogin={onLogin}
           onBook={async (start, studentId, note) => {

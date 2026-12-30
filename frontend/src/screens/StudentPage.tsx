@@ -43,7 +43,9 @@ export function StudentPage({ studentId, onBack }: { studentId: number; onBack()
     { id: 'schedule', tone: 'schedule', icon: '📅', title: t('hub.schedule'), hint: t('hub.scheduleHint') },
     { id: 'homework', tone: 'homework', icon: '📚', title: t('hub.homework'), hint: t('hub.homeworkHint') },
     { id: 'comments', tone: 'comments', icon: '💬', title: t('hub.comments'), hint: t('hub.commentsHint') },
-    { id: 'payment', tone: 'money', icon: '💰', title: t('hub.payment'), hint: t('hub.paymentHint') },
+    ...(data?.limited
+      ? []
+      : [{ id: 'payment', tone: 'money', icon: '💰', title: t('hub.payment'), hint: t('hub.paymentHint') } as BigButton]),
   ]
 
   return (

@@ -9,9 +9,12 @@ interface Action {
   primary?: boolean
 }
 
-type Actor = 'staff' | 'parent'
+type Actor = 'staff' | 'parent' | 'viewer'
 
 function actionsFor(actor: Actor, status: BookingStatus): Action[] {
+  // Ребёнок только смотрит: записывает и отменяет родитель.
+  if (actor === 'viewer') return []
+
   if (actor === 'staff') {
     if (status === 'pending') {
       return [

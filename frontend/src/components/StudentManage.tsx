@@ -10,6 +10,7 @@ export function StudentManage({ studentId, onArchived }: { studentId: number; on
   const students = useLoad(listStudents, 'students')
   const { pending, error, run } = useSubmit()
   const [invite, setInvite] = useState<Invite | null>(null)
+  const [inviteFor, setInviteFor] = useState<'parent' | 'child'>('parent')
   const [confirmArchive, setConfirmArchive] = useState(false)
 
   const student = students.data?.find((item) => item.id === studentId)
@@ -18,15 +19,18 @@ export function StudentManage({ studentId, onArchived }: { studentId: number; on
 
   return (
     <section className="card stack">
-      <h2>Родители</h2>
+      <h2>Родители и ученик</h2>
 
       {student.parents.length === 0 ? (
-        <p className="hint">Родители пока не привязаны.</p>
+        <p className="hint">Пока никто не привязан. Пригласите родителя или самого ученика.</p>
       ) : (
         student.parents.map((parent) => (
           <div className="row row-between" key={parent.link_id}>
             <div className="child-info">
-              <span>{parent.name}</span>
+              <span>
+                {parent.name}
+                {parent.relation === 'child' && ' (ученик)'}
+              </span>
               {parent.contact && <span className="hint">{parent.contact}</span>}
             </div>
             <button
@@ -52,17 +56,49 @@ export function StudentManage({ studentId, onArchived }: { studentId: number; on
         </p>
       )}
 
-      {invite && <InviteBox invite={invite} />}
+      {invite && (
+        <>
+          <p className="hint">
+            {inviteFor === 'child'
+              ? 'Ссылка для самого ученика: он увидит расписание, домашние задания и материалы, но не оплату.'
+              : 'Ссылка для родителя: полный доступ, включая запись на занятия и оплату.'}
+          </p>
+          <InviteBox invite={invite} />
+          <button className="button-quiet" type="button" onClick={() => setInvite(null)}>
+            Готово
+          </button>
+        </>
+      )}
 
       {!invite && (
-        <button
-          className="button"
-          type="button"
-          disabled={pending}
-          onClick={() => void run(async () => setInvite(await createParentInvite(student.id)))}
-        >
-          Пригласить родителя
-        </button>
+        <div className="stack">
+          <button
+            className="button"
+            type="button"
+            disabled={pending}
+            onClick={() =>
+              void run(async () => {
+                setInviteFor('parent')
+                setInvite(await createParentInvite(student.id, 'parent'))
+              })
+            }
+          >
+            Пригласить родителя
+          </button>
+          <button
+            className="button-quiet"
+            type="button"
+            disabled={pending}
+            onClick={() =>
+              void run(async () => {
+                setInviteFor('child')
+                setInvite(await createParentInvite(student.id, 'child'))
+              })
+            }
+          >
+            Пригласить ученика (ребёнка)
+          </button>
+        </div>
       )}
 
       {confirmArchive ? (

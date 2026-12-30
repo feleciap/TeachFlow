@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { popIn } from '../motion'
 import { setHomeworkDone } from '../api/learning'
 import { useI18n } from '../i18n/useI18n'
 import { useSubmit } from '../hooks/useSubmit'
@@ -23,6 +24,13 @@ export function HomeworkDoneControl({
   const { pending, error, run } = useSubmit()
   const [open, setOpen] = useState(false)
   const [photos, setPhotos] = useState<string[]>([])
+  const badge = useRef<HTMLSpanElement>(null)
+  const wasDone = useRef(done)
+
+  useEffect(() => {
+    if (done && !wasDone.current) popIn(badge.current)
+    wasDone.current = done
+  }, [done])
 
   function mark(next: boolean, withPhotos?: string[]) {
     void run(async () => {
@@ -50,6 +58,9 @@ export function HomeworkDoneControl({
 
       {done ? (
         <div className="booking-actions">
+          <span ref={badge} className="done-badge" aria-hidden="true">
+            ✓
+          </span>
           <button className="button-quiet" type="button" disabled={pending} onClick={() => mark(false)}>
             {t('hw.undo')}
           </button>

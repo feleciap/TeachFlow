@@ -37,6 +37,9 @@ class Invite(Base):
 
     expires_at: Mapped[datetime] = mapped_column(DateTime)
 
+    # Для приглашений к ученику: parent или child (ребёнок входит сам).
+    relation: Mapped[str] = mapped_column(String(10), default="parent", server_default="parent")
+
     max_uses: Mapped[int] = mapped_column(default=1)
 
     uses: Mapped[int] = mapped_column(default=0)

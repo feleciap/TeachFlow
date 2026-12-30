@@ -25,8 +25,8 @@ export const createStudent = (data: {
 export const archiveStudent = (id: number) =>
   api<Student>(`/students/${id}`, { method: 'PATCH', body: { archived: true } })
 
-export const createParentInvite = (studentId: number) =>
-  api<Invite>(`/students/${studentId}/invites`, { method: 'POST' })
+export const createParentInvite = (studentId: number, relation: 'parent' | 'child' = 'parent') =>
+  api<Invite>(`/students/${studentId}/invites?relation=${relation}`, { method: 'POST' })
 
 export const unlinkParent = (studentId: number, linkId: number) =>
   api<void>(`/students/${studentId}/parents/${linkId}`, { method: 'DELETE' })
