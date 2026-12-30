@@ -5,6 +5,7 @@ import { HomeworkDoneControl } from '../components/HomeworkDoneControl'
 import { PhotoGallery } from '../components/PhotoGallery'
 import { studentName } from '../roles'
 import type { HomeworkParent } from '../types'
+import { Brand } from '../components/Logo'
 
 /** Родитель: домашние задания детей за последний месяц и на месяц вперёд. */
 export function HomeworkScreen() {
@@ -51,7 +52,7 @@ export function HomeworkScreen() {
   return (
     <main className="screen">
       <header className="stack">
-        <span className="brand">TeachFlow</span>
+        <Brand size={26} />
         <h1>Задания</h1>
         <p className="lead">Домашние задания, которые учитель выдал после занятий.</p>
       </header>

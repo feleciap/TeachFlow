@@ -6,6 +6,7 @@ import { useSubmit } from '../hooks/useSubmit'
 import { TimeInput } from '../components/TimeInput'
 import { OneTimeLessonForm } from '../components/OneTimeLessonForm'
 import type { SlotTemplate } from '../types'
+import { Brand } from '../components/Logo'
 
 /** Недельное расписание: любое время начала и конца, любое число мест. */
 export function SlotsScreen() {
@@ -38,7 +39,7 @@ export function SlotsScreen() {
   return (
     <main className="screen">
       <header className="stack">
-        <span className="brand">TeachFlow</span>
+        <Brand size={26} />
         <h1>Время занятий</h1>
         <p className="lead">
           Ниже два способа: занятия, которые повторяются каждую неделю, и разовое занятие в один день.

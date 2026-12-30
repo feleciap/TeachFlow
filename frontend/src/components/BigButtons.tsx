@@ -1,4 +1,5 @@
-import type { CSSProperties } from 'react'
+import { useLayoutEffect, useRef, type CSSProperties } from 'react'
+import { staggerIn } from '../motion'
 
 export interface BigButton {
   id: string
@@ -13,8 +14,15 @@ export interface BigButton {
 
 /** Три большие кнопки главного экрана. */
 export function BigButtons({ items, onPick }: { items: BigButton[]; onPick(id: string): void }) {
+  const box = useRef<HTMLDivElement>(null)
+
+  // Только при появлении экрана, не при каждом обновлении данных.
+  useLayoutEffect(() => {
+    if (box.current) staggerIn(Array.from(box.current.children))
+  }, [])
+
   return (
-    <div className="bigbuttons">
+    <div className="bigbuttons" ref={box}>
       {items.map((item) => (
         <button
           className="bigbutton"

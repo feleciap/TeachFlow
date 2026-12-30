@@ -18,6 +18,7 @@ import { HomeworkDoneControl } from '../components/HomeworkDoneControl'
 import { PhotoGallery } from '../components/PhotoGallery'
 import { PhotoPicker } from '../components/PhotoPicker'
 import { useWorkspace } from '../workspace/useWorkspace'
+import { Brand } from '../components/Logo'
 
 const LESSONS_SHOWN = 15
 
@@ -49,7 +50,7 @@ export function StudentPage({ studentId, onBack }: { studentId: number; onBack()
     <main className="screen">
       <header className="stack">
         <div className="screen-top">
-          <span className="brand">TeachFlow</span>
+          <Brand size={26} />
           <button className="button-quiet" type="button" onClick={view ? () => setView(null) : onBack}>
             ← {t('hub.back')}
           </button>

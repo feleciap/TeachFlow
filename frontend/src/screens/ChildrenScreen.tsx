@@ -6,6 +6,7 @@ import { useLoad } from '../hooks/useLoad'
 import { StudentPage } from './StudentPage'
 import { useSubmit } from '../hooks/useSubmit'
 import { studentName } from '../roles'
+import { Brand } from '../components/Logo'
 
 /** Родитель: привязанные дети и запрос «я родитель такого-то ученика». */
 export function ChildrenScreen() {
@@ -36,7 +37,7 @@ export function ChildrenScreen() {
   return (
     <main className="screen">
       <header className="stack">
-        <span className="brand">TeachFlow</span>
+        <Brand size={26} />
         <h1>Дети</h1>
         <p className="lead">
           Учитель сам заводит учеников. Напишите, чей вы родитель, и учитель подтвердит связь.

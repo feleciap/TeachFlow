@@ -3,28 +3,35 @@
   Запасные значения нужны для обычного браузера.
 */
 :root {
-  --fb-page: #f3f6fb;
+  /* Палитра логотипа: тёмно-синий, солнечно-жёлтый, мятный. */
+  --brand-navy: #1f2a5c;
+  --brand-yellow: #ffb703;
+  --brand-mint: #1aa89a;
+  --brand-ink: var(--brand-navy);
+
+  --fb-page: #f4f6fd;
   --fb-surface: #ffffff;
-  --fb-text: #1c2a44;
-  --fb-hint: #5b6880;
-  --fb-accent: #2f5fd0;
+  --fb-text: #1a2250;
+  --fb-hint: #55608a;
+  --fb-accent: #1f2a5c;
   --fb-danger: #c2371f;
-  --highlight: #f6b92c;
+  --highlight: #ffb703;
 
   --page: var(--tg-theme-secondary-bg-color, var(--fb-page));
   --surface: var(--tg-theme-bg-color, var(--fb-surface));
   --text: var(--tg-theme-text-color, var(--fb-text));
   --hint: var(--tg-theme-hint-color, var(--fb-hint));
-  --accent: var(--tg-theme-button-color, var(--fb-accent));
-  --accent-text: var(--tg-theme-button-text-color, #ffffff);
+  /* Цвет кнопок фирменный и не зависит от темы Telegram: один стиль везде. */
+  --accent: var(--fb-accent);
+  --accent-text: var(--fb-accent-text, #ffffff);
   --danger: var(--tg-theme-destructive-text-color, var(--fb-danger));
   --line: color-mix(in srgb, var(--text) 13%, transparent);
   --shadow: 0 1px 2px rgb(28 42 68 / 6%), 0 4px 14px rgb(28 42 68 / 5%);
 
   /* Цвет роли: учитель, ученик, родитель. Один и тот же на всех экранах. */
-  --role-teacher: #1f8a70;
-  --role-student: #3b63e0;
-  --role-parent: #c9811a;
+  --role-teacher: #12877b;
+  --role-student: #3b4a9c;
+  --role-parent: #c27a00;
 
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   font-size: 16px;
@@ -37,17 +44,19 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --fb-page: #0f1420;
-    --fb-surface: #19202f;
-    --fb-text: #e8ecf5;
-    --fb-hint: #9aa6bd;
-    --fb-accent: #7f9cf5;
+    --brand-ink: #ffffff;
+    --fb-page: #0e1330;
+    --fb-surface: #182046;
+    --fb-text: #eef0fb;
+    --fb-hint: #a3acd0;
+    --fb-accent: #ffb703;
+    --fb-accent-text: #1f2a5c;
     --fb-danger: #ff8a78;
     --shadow: 0 1px 2px rgb(0 0 0 / 30%);
 
-    --role-teacher: #3fb996;
-    --role-student: #7b98ff;
-    --role-parent: #e8a64a;
+    --role-teacher: #3ccfbe;
+    --role-student: #8f9cf0;
+    --role-parent: #ffb703;
   }
 }
 

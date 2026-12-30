@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useAuth } from '../auth/useAuth'
 import { CONTACTS } from '../contacts'
 import { useI18n } from '../i18n/useI18n'
+import { Brand } from './Logo'
 
 function SignInIcon() {
   return (
@@ -57,10 +58,7 @@ export function TopBar({ onSignIn }: { onSignIn?: () => void }) {
   return (
     <header className="topbar">
       <span className="topbar-brand">
-        <span className="topbar-mark" aria-hidden="true">
-          T
-        </span>
-        TeachFlow
+        <Brand size={32} />
       </span>
 
       <div className="topbar-actions">

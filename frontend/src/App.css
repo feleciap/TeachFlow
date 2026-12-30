@@ -22,9 +22,20 @@
   gap: 12px;
 }
 
-.brand {
-  font-weight: 700;
-  color: var(--accent);
+.brand-lockup {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.brand-word {
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  color: var(--brand-ink);
+}
+
+.brand-word strong {
+  font-weight: 800;
 }
 
 .lead {
@@ -803,18 +814,6 @@ select {
   gap: 10px;
   font-weight: 750;
   letter-spacing: -0.01em;
-}
-
-.topbar-mark {
-  display: grid;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  border-radius: 9px;
-  background: var(--accent);
-  color: var(--accent-text);
-  font-weight: 800;
-  box-shadow: 3px 3px 0 var(--highlight);
 }
 
 .topbar-actions {
